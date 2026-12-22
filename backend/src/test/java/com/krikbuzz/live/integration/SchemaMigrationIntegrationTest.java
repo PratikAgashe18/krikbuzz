@@ -21,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "krikbuzz.jwt.secret=test-only-jwt-signing-key-that-exceeds-32-bytes",
         "krikbuzz.admin.email=",
-        "krikbuzz.admin.password="
+        "krikbuzz.admin.password=",
+        "krikbuzz.simulator.enabled=false"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)

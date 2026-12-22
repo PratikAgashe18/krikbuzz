@@ -40,8 +40,9 @@ krikbuzz:
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}
     retain-demo-runs: ${DEMO_RETAIN_RUNS:20}
-    min-interval-ms: ${DEMO_SIMULATOR_MIN_MS:2000}
-    max-interval-ms: ${DEMO_SIMULATOR_MAX_MS:3000}
+    interval-ms: ${DEMO_SIMULATOR_INTERVAL_MS:2500}
+    lock-ttl-ms: ${DEMO_SIMULATOR_LOCK_TTL_MS:8000}
+    demo-overs-limit: ${DEMO_OVERS_LIMIT:20}
   llm:
     provider: ${LLM_PROVIDER:none}
     model: ${LLM_MODEL:gemini-2.0-flash}

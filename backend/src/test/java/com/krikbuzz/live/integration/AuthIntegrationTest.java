@@ -51,7 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "krikbuzz.jwt.expiration-seconds=3600",
         "krikbuzz.admin.email=admin@krikbuzz.test",
         "krikbuzz.admin.password=AdminPass123!",
-        "krikbuzz.admin.name=Test Admin"
+        "krikbuzz.admin.name=Test Admin",
+        "krikbuzz.simulator.enabled=false"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
@@ -91,11 +92,6 @@ class AuthIntegrationTest {
     static class SecurityProbeControllers {
         @RestController
         static class ProbeController {
-            @GetMapping("/api/matches")
-            Map<String, Object> matches() {
-                return Map.of("matches", List.of());
-            }
-
             @PostMapping("/api/matches/{id}/predictions")
             Map<String, Object> predict(@PathVariable String id) {
                 return Map.of("ok", true);
@@ -109,11 +105,6 @@ class AuthIntegrationTest {
             @PostMapping("/api/matches/{id}/ask")
             Map<String, Object> ask(@PathVariable String id) {
                 return Map.of("answer", "ok");
-            }
-
-            @PostMapping("/api/matches/{id}/simulate")
-            Map<String, Object> simulate(@PathVariable String id) {
-                return Map.of("simulated", true);
             }
         }
     }
@@ -290,12 +281,13 @@ class AuthIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
                 .andExpect(status().isForbidden());
 
-        // ADMIN passes security check on simulate
+        // ADMIN passes security check on simulate (real SimulatorController returns newly created ball)
         String adminToken = loginAndGetToken("admin@krikbuzz.test", "AdminPass123!");
         mockMvc.perform(post("/api/matches/demo/simulate")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.simulated").value(true));
+                .andExpect(jsonPath("$.type").value("ball"))
+                .andExpect(jsonPath("$.seq").isNumber());
     }
 
     @Test
