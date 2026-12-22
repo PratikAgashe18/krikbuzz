@@ -8,7 +8,9 @@ import com.krikbuzz.live.simulator.CricketEngine.StepResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -162,6 +164,54 @@ class CricketEngineTest {
             assertThat(reconstructed.lastOverBowler()).isEqualTo(live.lastOverBowler());
             assertThat(reconstructed.inningsEnded()).isEqualTo(live.inningsEnded());
             assertThat(reconstructed.matchEnded()).isEqualTo(live.matchEnded());
+            assertThat(reconstructed.bowlerOversCompleted()).isEqualTo(live.bowlerOversCompleted());
+        }
+    }
+
+    @Test
+    void bowlerLimitIsOneFifthOfInningsOversAndNeverConsecutiveAcrossFiveHundredT20Matches() {
+        assertThat(CricketEngine.maxOversPerBowler(20)).isEqualTo(4);
+        assertThat(CricketEngine.maxOversPerBowler(15)).isEqualTo(3);
+        assertThat(CricketEngine.maxOversPerBowler(10)).isEqualTo(2);
+        assertThat(CricketEngine.maxOversPerBowler(5)).isEqualTo(1);
+
+        verifyBowlerLimits(20, 4, 500);
+        verifyBowlerLimits(5, 1, 100);
+    }
+
+    private void verifyBowlerLimits(int oversLimit, int maxPerBowler, int matches) {
+        for (int seed = 1; seed <= matches; seed++) {
+            Random rng = new Random(seed * 31L + oversLimit);
+            State state = CricketEngine.initialState(oversLimit);
+            Map<String, Integer> inn1Overs = new HashMap<>();
+            Map<String, Integer> inn2Overs = new HashMap<>();
+            String prevBowler = null;
+            int prevInnings = 1;
+            int prevOver = 0;
+
+            while (!state.matchEnded()) {
+                StepResult step = CricketEngine.nextDelivery(state, rng);
+                var b = step.ball();
+                if (b.innings() != prevInnings) {
+                    prevBowler = null;
+                    prevOver = 0;
+                    prevInnings = b.innings();
+                }
+                if (b.over() != prevOver) {
+                    assertThat(b.bowler())
+                            .as("seed=%d inn=%d over=%d consecutive bowler", seed, b.innings(), b.over())
+                            .isNotEqualTo(prevBowler);
+                    Map<String, Integer> tracker = b.innings() == 1 ? inn1Overs : inn2Overs;
+                    int count = tracker.merge(b.bowler(), 1, Integer::sum);
+                    assertThat(count)
+                            .as("seed=%d inn=%d bowler=%s exceeded max %d overs",
+                                    seed, b.innings(), b.bowler(), maxPerBowler)
+                            .isLessThanOrEqualTo(maxPerBowler);
+                    prevOver = b.over();
+                    prevBowler = b.bowler();
+                }
+                state = step.nextState();
+            }
         }
     }
 }

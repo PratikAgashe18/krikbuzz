@@ -158,4 +158,39 @@ class LlmAndModerationUnitTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void geminiErrorIncludesStatusAndReasonAndRedactsApiKey() throws Exception {
+        String fakeKey = "super-secret-test-key-12345";
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(0), 0);
+        server.createContext("/", ex -> {
+            byte[] resp = ("{\"error\":{\"code\":429,\"status\":\"RESOURCE_EXHAUSTED\",\"message\":\"Quota exceeded for key "
+                    + fakeKey + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "application/json");
+            ex.getResponseHeaders().set("Retry-After", "15");
+            ex.sendResponseHeaders(429, resp.length);
+            ex.getResponseBody().write(resp);
+            ex.close();
+        });
+        server.start();
+        try {
+            var client = new com.krikbuzz.live.ai.GeminiLlmClient(
+                    java.net.http.HttpClient.newHttpClient(),
+                    new tools.jackson.databind.ObjectMapper(),
+                    new LlmBudgetManager(10, 2),
+                    "http://localhost:" + server.getAddress().getPort(),
+                    "gemini-3.5-flash-lite",
+                    fakeKey
+            );
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                            client.complete("sys", "usr", LlmPriority.BACKGROUND, java.time.Duration.ofSeconds(2)))
+                    .isInstanceOf(LlmException.class)
+                    .hasMessageContaining("HTTP 429")
+                    .hasMessageContaining("RESOURCE_EXHAUSTED")
+                    .hasMessageContaining("[REDACTED]")
+                    .hasMessageNotContaining(fakeKey);
+        } finally {
+            server.stop(0);
+        }
+    }
 }

@@ -160,8 +160,10 @@ class AiUnitTest {
                 .contains("Aarav Sharma")
                 .contains("11 runs")
                 .contains("3 balls")
-                .contains("1 fours")
-                .contains("1 sixes");
+                .contains("1 four")
+                .contains("1 six")
+                .doesNotContain("1 fours")
+                .doesNotContain("1 sixes");
 
         QueryResult extras = MatchStatsQueryService.execute(QueryType.EXTRAS, null, match, balls);
         assertThat(extras.templateAnswer()).contains("Extras total 1").contains("wides: 1");
@@ -179,7 +181,16 @@ class AiUnitTest {
         assertThat(summary.runs()).isEqualTo(14);
         assertThat(summary.wickets()).isEqualTo(1);
         assertThat(summary.templateHighlights()).hasSize(3);
-        assertThat(summary.templateHighlights().get(1)).contains("Aarav Sharma").contains("11");
+        assertThat(summary.templateHighlights().get(1))
+                .contains("Aarav Sharma")
+                .contains("11")
+                .contains("1 four")
+                .contains("1 six")
+                .doesNotContain("1 fours")
+                .doesNotContain("1 sixes");
+        assertThat(summary.templateHighlights().get(2))
+                .contains("1 extra conceded")
+                .doesNotContain("1 extras");
     }
 
     private MatchEntity createMatch(UUID runId) {

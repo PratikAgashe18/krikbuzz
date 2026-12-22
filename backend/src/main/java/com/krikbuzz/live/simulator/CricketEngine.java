@@ -3,8 +3,10 @@ package com.krikbuzz.live.simulator;
 import com.krikbuzz.live.match.ExtraType;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 
@@ -93,6 +95,7 @@ public final class CricketEngine {
             String currentBowler,
             String lastOverBowler,
             Set<String> usedBatters,
+            Map<String, Integer> bowlerOversCompleted,
             boolean inningsEnded,
             boolean matchEnded
     ) {
@@ -105,6 +108,10 @@ public final class CricketEngine {
     ) {
     }
 
+    public static int maxOversPerBowler(int oversLimit) {
+        return Math.max(1, (int) Math.ceil(oversLimit / 5.0));
+    }
+
     public static State initialState(int oversLimit) {
         Set<String> used = new HashSet<>();
         used.add(TEAM_A_BATTERS.get(0));
@@ -113,7 +120,7 @@ public final class CricketEngine {
                 oversLimit, 1, 1, 0, 0,
                 0, 0, 0, 0, 0, 0, null,
                 TEAM_A_BATTERS.get(0), TEAM_A_BATTERS.get(1),
-                null, null, used, false, false
+                null, null, used, Map.of(), false, false
         );
     }
 
@@ -130,7 +137,7 @@ public final class CricketEngine {
                 0, 0, 0,
                 finishedInnings1.innings1Runs() + 1,
                 TEAM_B_BATTERS.get(0), TEAM_B_BATTERS.get(1),
-                null, null, used, false, false
+                null, null, used, Map.of(), false, false
         );
     }
 
@@ -166,7 +173,15 @@ public final class CricketEngine {
 
         String bowler = state.currentBowler();
         if (bowler == null || state.legalBallsInOver() == 0 && state.ballInOver() == 0) {
-            bowler = chooseNextBowler(state.innings(), state.lastOverBowler(), random);
+            int remainingOvers = Math.max(1, state.oversLimit() - state.currentOver() + 1);
+            bowler = chooseNextBowler(
+                    state.innings(),
+                    state.oversLimit(),
+                    remainingOvers,
+                    state.lastOverBowler(),
+                    state.bowlerOversCompleted(),
+                    random
+            );
         }
 
         int nextOver = state.currentOver();
@@ -272,17 +287,23 @@ public final class CricketEngine {
         int legalInOver = state.legalBallsInOver() + (ball.isLegal() ? 1 : 0);
         String nextBowler = ball.bowler();
         String lastOverBowler = state.lastOverBowler();
+        Map<String, Integer> bowlerOvers = state.bowlerOversCompleted();
 
-        if (legalInOver >= 6 && !inningsEnded) {
-            // End of over: rotate strike, advance over, forbid same bowler consecutively.
-            String tmp = striker;
-            striker = nonStriker;
-            nonStriker = tmp;
-            lastOverBowler = ball.bowler();
-            nextBowler = null;
-            nextOver = ball.over() + 1;
-            nextBallInOver = 0;
-            legalInOver = 0;
+        if (legalInOver >= 6) {
+            Map<String, Integer> updatedOvers = new HashMap<>(bowlerOvers);
+            updatedOvers.merge(ball.bowler(), 1, Integer::sum);
+            bowlerOvers = Map.copyOf(updatedOvers);
+            if (!inningsEnded) {
+                // End of over: rotate strike, advance over, forbid same bowler consecutively.
+                String tmp = striker;
+                striker = nonStriker;
+                nonStriker = tmp;
+                lastOverBowler = ball.bowler();
+                nextBowler = null;
+                nextOver = ball.over() + 1;
+                nextBallInOver = 0;
+                legalInOver = 0;
+            }
         }
 
         return new State(
@@ -303,20 +324,66 @@ public final class CricketEngine {
                 nextBowler,
                 lastOverBowler,
                 used,
+                bowlerOvers,
                 inningsEnded,
                 matchEnded
         );
     }
 
-    public static String chooseNextBowler(int innings, String lastOverBowler, RandomGenerator random) {
+    public static String chooseNextBowler(
+            int innings,
+            int oversLimit,
+            int remainingOvers,
+            String lastOverBowler,
+            Map<String, Integer> bowlerOversCompleted,
+            RandomGenerator random
+    ) {
         List<String> pool = innings == 1 ? TEAM_B_BOWLERS : TEAM_A_BOWLERS;
-        List<String> candidates = new ArrayList<>();
+        int maxOvers = maxOversPerBowler(oversLimit);
+
+        List<String> eligible = new ArrayList<>();
+        int maxRemainingQuota = 0;
         for (String bowler : pool) {
-            if (!bowler.equals(lastOverBowler)) {
-                candidates.add(bowler);
+            if (bowler.equals(lastOverBowler)) {
+                continue;
+            }
+            int bowled = bowlerOversCompleted.getOrDefault(bowler, 0);
+            int left = maxOvers - bowled;
+            if (left > 0) {
+                eligible.add(bowler);
+                if (left > maxRemainingQuota) {
+                    maxRemainingQuota = left;
+                }
             }
         }
-        return candidates.get(random.nextInt(candidates.size()));
+
+        // Safe fallback only if reconstructing a legacy in-progress innings whose history
+        // predated the per-bowler limit.
+        if (eligible.isEmpty()) {
+            for (String bowler : pool) {
+                if (!bowler.equals(lastOverBowler)) {
+                    eligible.add(bowler);
+                }
+            }
+            return eligible.get(random.nextInt(eligible.size()));
+        }
+
+        // Prevent pigeonhole deadlocks near the end of an innings: if any eligible bowler
+        // has remaining quota >= ceil(remainingOvers / 2), pick from those highest-quota
+        // bowlers so they are never stranded with 2+ overs left and unable to bowl back-to-back.
+        int urgentThreshold = (remainingOvers + 1) / 2;
+        if (maxRemainingQuota >= urgentThreshold) {
+            List<String> urgent = new ArrayList<>();
+            for (String bowler : eligible) {
+                int left = maxOvers - bowlerOversCompleted.getOrDefault(bowler, 0);
+                if (left == maxRemainingQuota) {
+                    urgent.add(bowler);
+                }
+            }
+            return urgent.get(random.nextInt(urgent.size()));
+        }
+
+        return eligible.get(random.nextInt(eligible.size()));
     }
 
     private static String pickNextBatter(int innings, Set<String> usedBatters) {

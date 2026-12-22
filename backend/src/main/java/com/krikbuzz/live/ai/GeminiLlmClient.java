@@ -1,6 +1,8 @@
 package com.krikbuzz.live.ai;
 
 import com.krikbuzz.live.ai.LlmException.Reason;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,6 +21,7 @@ import java.util.Map;
  */
 public class GeminiLlmClient implements LlmClient {
 
+    private static final Logger log = LoggerFactory.getLogger(GeminiLlmClient.class);
     private static final String DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
 
     private final HttpClient httpClient;
@@ -90,7 +93,14 @@ public class GeminiLlmClient implements LlmClient {
 
             HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() < 200 || res.statusCode() >= 300) {
-                throw new LlmException(Reason.PROVIDER_ERROR, "Gemini returned HTTP " + res.statusCode());
+                String detail = extractSafeErrorDetail(res.statusCode(), res.body());
+                String retryAfter = res.headers().firstValue("retry-after").orElse("");
+                if (!retryAfter.isBlank()) {
+                    log.warn("Gemini HTTP error: {} (retryAfter={}s)", detail, retryAfter);
+                } else {
+                    log.warn("Gemini HTTP error: {}", detail);
+                }
+                throw new LlmException(Reason.PROVIDER_ERROR, detail);
             }
 
             JsonNode root = objectMapper.readTree(res.body());
@@ -107,5 +117,41 @@ public class GeminiLlmClient implements LlmClient {
         } catch (IOException ex) {
             throw new LlmException(Reason.PROVIDER_ERROR, "Gemini IO failure: " + ex.getMessage(), ex);
         }
+    }
+
+    private String extractSafeErrorDetail(int statusCode, String body) {
+        String errorStatus = "UNKNOWN";
+        String errorMessage = "";
+        if (body != null && !body.isBlank()) {
+            try {
+                JsonNode err = objectMapper.readTree(body).path("error");
+                if (!err.isMissingNode()) {
+                    String s = err.path("status").asString("");
+                    String m = err.path("message").asString("");
+                    if (!s.isBlank()) errorStatus = s;
+                    if (!m.isBlank()) errorMessage = m;
+                }
+            } catch (Exception ignored) {
+                errorMessage = body;
+            }
+        }
+        String sanitized = sanitizeMessage(errorMessage);
+        return sanitized.isBlank()
+                ? "Gemini HTTP " + statusCode + " [" + errorStatus + "]"
+                : "Gemini HTTP " + statusCode + " [" + errorStatus + "]: " + sanitized;
+    }
+
+    private String sanitizeMessage(String msg) {
+        if (msg == null || msg.isBlank()) {
+            return "";
+        }
+        String cleaned = msg.replace('\r', ' ').replace('\n', ' ').replaceAll("\\s+", " ").trim();
+        if (apiKey != null && !apiKey.isBlank()) {
+            cleaned = cleaned.replace(apiKey, "[REDACTED]");
+        }
+        if (cleaned.length() > 220) {
+            cleaned = cleaned.substring(0, 220) + "...";
+        }
+        return cleaned;
     }
 }

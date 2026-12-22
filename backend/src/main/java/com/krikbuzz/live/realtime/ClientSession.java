@@ -250,11 +250,16 @@ public class ClientSession {
     }
 
     private boolean sendNow(String json) {
+        long startNs = System.nanoTime();
         try {
             if (!decorator.isOpen()) {
                 return false;
             }
             decorator.sendMessage(new TextMessage(json));
+            long wsSendMs = (System.nanoTime() - startNs) / 1_000_000L;
+            if (wsSendMs >= 150L) {
+                log.warn("Slow WS client send id={} match='{}' wsSendMs={}", id, matchId, wsSendMs);
+            }
             return true;
         } catch (SessionLimitExceededException ex) {
             log.info("Dropping slow WebSocket client {} on match '{}': {}", id, matchId, ex.getMessage());

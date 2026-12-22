@@ -59,6 +59,7 @@ public class CommentaryService {
     private final AtomicLong templateErrorCount = new AtomicLong(0);
 
     private volatile boolean running = false;
+    private volatile long providerCooldownUntilMs = 0L;
     private Thread workerThread;
 
     public record CommentaryStats(
@@ -183,6 +184,9 @@ public class CommentaryService {
 
         if (!llmClient.isEnabled()) {
             text = buildTemplate(ball);
+        } else if (System.currentTimeMillis() < providerCooldownUntilMs) {
+            templateBudgetCount.incrementAndGet();
+            text = buildTemplate(ball);
         } else {
             String userPrompt = buildBallPrompt(ball);
             try {
@@ -211,9 +215,14 @@ public class CommentaryService {
                     templateBudgetCount.incrementAndGet();
                 } else {
                     templateErrorCount.incrementAndGet();
+                    if (ex.getMessage() != null && ex.getMessage().contains("HTTP 429")) {
+                        providerCooldownUntilMs = System.currentTimeMillis() + 15_000L;
+                        log.warn("Commentary pausing LLM calls for 15s after HTTP 429 match={} seq={}",
+                                ball.matchId(), ball.seq());
+                    }
                 }
-                log.info("Commentary LLM fallback match={} seq={} reason={}",
-                        ball.matchId(), ball.seq(), ex.getReason());
+                log.info("Commentary LLM fallback match={} seq={} reason={} detail={}",
+                        ball.matchId(), ball.seq(), ex.getReason(), ex.getMessage());
                 text = buildTemplate(ball);
             } catch (Exception ex) {
                 templateErrorCount.incrementAndGet();
@@ -283,8 +292,9 @@ public class CommentaryService {
                     + " (" + total + (total == 1 ? " extra" : " extras") + ").";
         }
         if ("NO_BALL".equals(extra)) {
+            int total = b.runsBat() + b.extras();
             return prefix + "No-ball from " + b.bowler() + " to " + b.batter()
-                    + " — " + (b.runsBat() + b.extras()) + " total runs off the delivery.";
+                    + " — " + total + " total " + (total == 1 ? "run" : "runs") + " off the delivery.";
         }
         if ("BYE".equals(extra)) {
             return prefix + b.bowler() + " beats " + b.batter() + ", " + b.extras()

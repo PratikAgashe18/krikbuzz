@@ -241,6 +241,7 @@ public class RealtimeHub {
     }
 
     private void fanOut(MatchRoom room, String type, Long seq, String json) {
+        long startNs = System.nanoTime();
         Set<String> ids = Set.copyOf(room.sessions.keySet());
         for (String id : ids) {
             ClientSession session = room.sessions.get(id);
@@ -249,6 +250,16 @@ public class RealtimeHub {
                 continue;
             }
             session.deliverLive(type, seq, json);
+        }
+        if ("ball".equals(type) && seq != null && !ids.isEmpty()) {
+            long wsFanoutMs = (System.nanoTime() - startNs) / 1_000_000L;
+            if (wsFanoutMs >= 50L) {
+                log.warn("Slow WS fanout match={} seq={} clients={} wsFanoutMs={}",
+                        room.matchId, seq, ids.size(), wsFanoutMs);
+            } else {
+                log.info("WS fanout match={} seq={} clients={} wsFanoutMs={}",
+                        room.matchId, seq, ids.size(), wsFanoutMs);
+            }
         }
     }
 

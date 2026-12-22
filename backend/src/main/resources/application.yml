@@ -1,6 +1,10 @@
 spring:
   application:
     name: krikbuzz-live
+  task:
+    scheduling:
+      pool:
+        size: 4
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/krikbuzz}
     username: ${SPRING_DATASOURCE_USERNAME:krikbuzz}

@@ -35,7 +35,15 @@ public class MatchEventPublisher {
     }
 
     public void publishBallAfterCommit(BallDto ball) {
-        publishAfterCommit(ball.matchId(), ball);
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(ball);
+        } catch (Exception ex) {
+            log.warn("Failed to serialize ball event for match '{}' seq={}: {}",
+                    ball.matchId(), ball.seq(), ex.getMessage());
+            return;
+        }
+        publishRawAfterCommit(ball.matchId(), json, ball.seq());
     }
 
     public void publishAfterCommit(String matchId, Object payload) {
@@ -46,25 +54,38 @@ public class MatchEventPublisher {
             log.warn("Failed to serialize realtime event for match '{}': {}", matchId, ex.getMessage());
             return;
         }
-        publishRawAfterCommit(matchId, json);
+        publishRawAfterCommit(matchId, json, null);
     }
 
     public void publishRawAfterCommit(String matchId, String rawJson) {
+        publishRawAfterCommit(matchId, rawJson, null);
+    }
+
+    private void publishRawAfterCommit(String matchId, String rawJson, Long ballSeq) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    sendSafely(matchId, rawJson);
+                    sendSafely(matchId, rawJson, ballSeq);
                 }
             });
         } else {
-            sendSafely(matchId, rawJson);
+            sendSafely(matchId, rawJson, ballSeq);
         }
     }
 
-    private void sendSafely(String matchId, String rawJson) {
+    private void sendSafely(String matchId, String rawJson, Long ballSeq) {
+        long startNs = System.nanoTime();
         try {
             redisTemplate.convertAndSend(channelFor(matchId), rawJson);
+            if (ballSeq != null) {
+                long redisMs = (System.nanoTime() - startNs) / 1_000_000L;
+                if (redisMs >= 100L) {
+                    log.warn("Slow Redis publish match={} seq={} redisPublishMs={}", matchId, ballSeq, redisMs);
+                } else {
+                    log.info("Redis publish match={} seq={} redisPublishMs={}", matchId, ballSeq, redisMs);
+                }
+            }
         } catch (Exception ex) {
             log.warn("Redis publish failed for match '{}' (simulator continues; DB reconciliation will recover): {}",
                     matchId, ex.getMessage());

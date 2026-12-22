@@ -23,6 +23,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -82,10 +84,11 @@ public class MatchBallService {
 
     @Transactional
     public BallDto advanceOneBall(String matchId, RandomGenerator rng) {
+        long tStartNs = System.nanoTime();
         MatchEntity match = matchRepository.findByIdForUpdate(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found: " + matchId));
+        long tLockNs = System.nanoTime();
 
-        Instant now = Instant.now();
         List<BallEntity> currentRunBalls = ballRepository.findByMatchIdAndRunIdOrderBySeqAsc(
                 match.getId(), match.getCurrentRunId());
         List<BallInput> inputs = currentRunBalls.stream()
@@ -98,18 +101,21 @@ public class MatchBallService {
                 .toList();
 
         State state = CricketEngine.reconstructState(match.getOversLimit(), inputs);
+        Instant now = Instant.now();
         if (state.matchEnded()) {
             state = startNewRun(match, now);
             if (match.isDemo()) {
                 runRetentionService.pruneOldRuns(match.getId(), properties.retainDemoRuns());
             }
         }
+        long tLoadNs = System.nanoTime();
 
         StepResult step = CricketEngine.nextDelivery(state, rng);
         GeneratedBall generated = step.ball();
         State next = step.nextState();
 
         long nextSeq = match.getLastSeq() + 1;
+        now = Instant.now();
         BallEntity ballEntity = new BallEntity(
                 UUID.randomUUID(),
                 match.getId(),
@@ -146,6 +152,7 @@ public class MatchBallService {
         match.setInnings2Balls(next.innings2Balls());
         match.setUpdatedAt(now);
         matchRepository.save(match);
+        long tWriteNs = System.nanoTime();
 
         BallDto dto = BallDto.from(ballEntity);
         // Published strictly after DB commit; Redis failures are caught and never stop the simulator.
@@ -155,14 +162,38 @@ public class MatchBallService {
 
         // Score predictions when an over ends OR when an innings ends mid-over.
         boolean overCompleted = next.currentOver() != generated.over();
+        long scoreStartNs = System.nanoTime();
         if (overCompleted || next.inningsEnded()) {
             predictionScoringService.scoreCompletedOver(
                     match.getId(), match.getCurrentRunId(), generated.innings(), generated.over());
         }
+        long scoreMs = (System.nanoTime() - scoreStartNs) / 1_000_000L;
+
         // Async innings summary (3 highlights, created once per innings) when an innings ends.
         if (next.inningsEnded()) {
             inningsSummaryService.scheduleAfterCommit(
                     match.getId(), match.getCurrentRunId(), generated.innings());
+        }
+
+        long lockMs = (tLockNs - tStartNs) / 1_000_000L;
+        long loadMs = (tLoadNs - tLockNs) / 1_000_000L;
+        long writeMs = (tWriteNs - tLoadNs) / 1_000_000L;
+        long preCommitMs = (System.nanoTime() - tStartNs) / 1_000_000L;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    long totalCommitMs = (System.nanoTime() - tStartNs) / 1_000_000L;
+                    long commitPhaseMs = Math.max(0L, totalCommitMs - preCommitMs);
+                    if (totalCommitMs >= 150L) {
+                        log.warn("Slow ball pipeline match={} seq={} lockMs={} loadMs={} writeMs={} scoreMs={} dbCommitMs={} totalMs={}",
+                                matchId, nextSeq, lockMs, loadMs, writeMs, scoreMs, commitPhaseMs, totalCommitMs);
+                    } else {
+                        log.info("Ball timing match={} seq={} lockMs={} loadMs={} writeMs={} scoreMs={} dbCommitMs={} totalMs={}",
+                                matchId, nextSeq, lockMs, loadMs, writeMs, scoreMs, commitPhaseMs, totalCommitMs);
+                    }
+                }
+            });
         }
         return dto;
     }

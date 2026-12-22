@@ -191,9 +191,12 @@ public final class MatchStatsQueryService {
                 if (top == null) {
                     yield new QueryResult(type, "No batter data is available yet.", Map.of(), Set.of(), Set.of(), Set.of());
                 }
-                String ans = "Top scorer in innings %d is %s with %d run%s off %d ball%s (%d fours, %d sixes).".formatted(
-                        sc.innings(), top.name(), top.runs(), top.runs() == 1 ? "" : "s",
-                        top.ballsFaced(), top.ballsFaced() == 1 ? "" : "s", top.fours(), top.sixes());
+                String ans = "Top scorer in innings %d is %s with %d %s off %d %s (%d %s, %d %s).".formatted(
+                        sc.innings(), top.name(),
+                        top.runs(), plural(top.runs(), "run", "runs"),
+                        top.ballsFaced(), plural(top.ballsFaced(), "ball", "balls"),
+                        top.fours(), plural(top.fours(), "four", "fours"),
+                        top.sixes(), plural(top.sixes(), "six", "sixes"));
                 yield new QueryResult(type, ans,
                         Map.of("player", top.name(), "runs", top.runs(), "ballsFaced", top.ballsFaced(),
                                 "fours", top.fours(), "sixes", top.sixes(), "innings", sc.innings()),
@@ -209,9 +212,12 @@ public final class MatchStatsQueryService {
                             "I could not find stored batting stats for that player in the current run.",
                             Map.of(), Set.of(), Set.of(), Set.of());
                 }
-                String ans = "%s has scored %d run%s off %d ball%s (%d fours, %d sixes).".formatted(
-                        b.name(), b.runs(), b.runs() == 1 ? "" : "s",
-                        b.ballsFaced(), b.ballsFaced() == 1 ? "" : "s", b.fours(), b.sixes());
+                String ans = "%s has scored %d %s off %d %s (%d %s, %d %s).".formatted(
+                        b.name(),
+                        b.runs(), plural(b.runs(), "run", "runs"),
+                        b.ballsFaced(), plural(b.ballsFaced(), "ball", "balls"),
+                        b.fours(), plural(b.fours(), "four", "fours"),
+                        b.sixes(), plural(b.sixes(), "six", "sixes"));
                 yield new QueryResult(type, ans,
                         Map.of("player", b.name(), "runs", b.runs(), "ballsFaced", b.ballsFaced(),
                                 "fours", b.fours(), "sixes", b.sixes()),
@@ -302,8 +308,10 @@ public final class MatchStatsQueryService {
             allowedNames.add(topBat.getKey());
             allowedNumbers.addAll(uniqueSet(
                     String.valueOf(v[0]), String.valueOf(v[1]), String.valueOf(v[2]), String.valueOf(v[3])));
-            highlights.add("Top scorer: %s made %d off %d balls (%d fours, %d sixes).".formatted(
-                    topBat.getKey(), v[0], v[1], v[2], v[3]));
+            highlights.add("Top scorer: %s made %d off %d %s (%d %s, %d %s).".formatted(
+                    topBat.getKey(), v[0], v[1], plural(v[1], "ball", "balls"),
+                    v[2], plural(v[2], "four", "fours"),
+                    v[3], plural(v[3], "six", "sixes")));
         } else {
             highlights.add("No batting performances recorded.");
         }
@@ -318,8 +326,8 @@ public final class MatchStatsQueryService {
             String bOvers = ScorecardCalculator.formatOvers(v[0]);
             allowedNames.add(topBowl.getKey());
             allowedNumbers.addAll(uniqueSet(String.valueOf(v[2]), String.valueOf(v[1]), bOvers));
-            highlights.add("Best bowling: %s took %d/%d in %s overs (%d extras conceded).".formatted(
-                    topBowl.getKey(), v[2], v[1], bOvers, extras));
+            highlights.add("Best bowling: %s took %d/%d in %s overs (%d %s conceded).".formatted(
+                    topBowl.getKey(), v[2], v[1], bOvers, extras, plural(extras, "extra", "extras")));
         } else {
             highlights.add("Extras conceded: %d.".formatted(extras));
         }
@@ -343,6 +351,10 @@ public final class MatchStatsQueryService {
                 String.valueOf(b.extras()),
                 String.valueOf(total)
         );
+    }
+
+    private static String plural(long count, String singular, String plural) {
+        return count == 1 ? singular : plural;
     }
 
     private static Set<String> uniqueSet(String... values) {
