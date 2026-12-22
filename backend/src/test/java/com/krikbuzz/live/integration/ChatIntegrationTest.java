@@ -73,6 +73,7 @@ class ChatIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private ChatRateLimiter chatRateLimiter;
+    @Autowired private org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
     @Autowired private RealtimeHub realtimeHub;
 
     @MockitoBean
@@ -112,8 +113,14 @@ class ChatIntegrationTest {
         mockMvc.perform(post("/api/matches/demo/chat")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + u.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"text\":\"%s\"}".formatted("x".repeat(501))))
+                        .content("{\"text\":\"%s\"}".formatted("x".repeat(301))))
                 .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/matches/demo/chat")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + u.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"%s\"}".formatted("x".repeat(300))))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -215,6 +222,41 @@ class ChatIntegrationTest {
         }
         assertThat(chatRateLimiter.allow(synthetic, t0 + 9_000L)).isFalse();
         assertThat(chatRateLimiter.allow(synthetic, t0 + 10_001L)).isTrue();
+    }
+
+    @Test
+    void concurrentRequestsAcrossTwoRateLimiterInstancesAllowExactly5() throws Exception {
+        // Two independent ChatRateLimiter instances sharing the exact same Redis
+        ChatRateLimiter limiterA = new ChatRateLimiter(redisTemplate);
+        ChatRateLimiter limiterB = new ChatRateLimiter(redisTemplate);
+        UUID userId = UUID.randomUUID();
+        long now = System.currentTimeMillis();
+
+        int threads = 10;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        CountDownLatch gate = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger allowed = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger denied = new java.util.concurrent.atomic.AtomicInteger();
+        List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            ChatRateLimiter target = (i % 2 == 0) ? limiterA : limiterB;
+            futures.add(pool.submit(() -> {
+                try {
+                    gate.await();
+                    if (target.allow(userId, now)) allowed.incrementAndGet();
+                    else denied.incrementAndGet();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+        }
+        gate.countDown();
+        for (var f : futures) f.get();
+        pool.shutdown();
+
+        assertThat(allowed.get()).isEqualTo(5);
+        assertThat(denied.get()).isEqualTo(5);
     }
 
     private AuthUser signup(String email, String name) throws Exception {

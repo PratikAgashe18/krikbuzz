@@ -15,7 +15,7 @@ public final class ChatDtos {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ChatRequest(
             @NotBlank(message = "Message text is required")
-            @Size(max = 500, message = "Message must not exceed 500 characters")
+            @Size(max = 300, message = "Message must not exceed 300 characters")
             String text
     ) {
         public ChatRequest {

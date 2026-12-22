@@ -61,19 +61,26 @@ public class ModerationService {
         String wrappedData = "<message>\n" + text.replace("</message>", "") + "\n</message>";
         Duration timeout = Duration.ofMillis(timeoutMs);
 
+        long startNs = System.nanoTime();
         try {
             String raw = CompletableFuture.supplyAsync(
                     () -> llmClient.complete(SYSTEM_PROMPT, wrappedData, LlmPriority.INTERACTIVE, timeout)
             ).get(timeoutMs, TimeUnit.MILLISECONDS);
+            long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
 
             String normalized = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
             if (normalized.startsWith("BLOCK")) {
+                log.info("LLM moderation answered decision=BLOCK provider={} latencyMs={}",
+                        llmClient.providerName(), elapsedMs);
                 return new Decision(false, "LLM", "Message blocked by moderation");
             }
             if (normalized.startsWith("ALLOW")) {
+                log.info("LLM moderation answered decision=ALLOW provider={} latencyMs={}",
+                        llmClient.providerName(), elapsedMs);
                 return new Decision(true, "LLM", "Allowed by moderation");
             }
-            log.warn("Unexpected LLM moderation response '{}'; using blocklist fallback", normalized);
+            log.warn("Unexpected LLM moderation response (provider={}, latencyMs={}); using blocklist fallback",
+                    llmClient.providerName(), elapsedMs);
             return fallback(text);
         } catch (TimeoutException ex) {
             log.warn("LLM moderation timed out after {} ms; using blocklist fallback", timeoutMs);
