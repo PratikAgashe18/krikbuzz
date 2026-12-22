@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: krikbuzz-live
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/krikbuzz}
+    username: ${SPRING_DATASOURCE_USERNAME:krikbuzz}
+    password: ${SPRING_DATASOURCE_PASSWORD:krikbuzz}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+krikbuzz:
+  instance-id: ${APP_INSTANCE_ID:app-local}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8080}
+  simulator:
+    enabled: ${SIMULATOR_ENABLED:true}
+    retain-demo-runs: ${DEMO_RETAIN_RUNS:20}
+    min-interval-ms: ${DEMO_SIMULATOR_MIN_MS:2000}
+    max-interval-ms: ${DEMO_SIMULATOR_MAX_MS:3000}
+  llm:
+    provider: ${LLM_PROVIDER:none}
+    model: ${LLM_MODEL:gemini-2.0-flash}
+    api-key: ${LLM_API_KEY:}
+    base-url: ${LLM_BASE_URL:}
+    timeout-ms: ${LLM_TIMEOUT_MS:2000}
+    rpm-limit: ${LLM_RPM_LIMIT:30}
+    reserved-interactive: ${LLM_RESERVED_INTERACTIVE:10}
+
+logging:
+  level:
+    com.krikbuzz.live: INFO
+    org.flywaydb: INFO
