@@ -122,6 +122,7 @@ public class GeminiLlmClient implements LlmClient {
     private String extractSafeErrorDetail(int statusCode, String body) {
         String errorStatus = "UNKNOWN";
         String errorMessage = "";
+        StringBuilder details = new StringBuilder();
         if (body != null && !body.isBlank()) {
             try {
                 JsonNode err = objectMapper.readTree(body).path("error");
@@ -130,15 +131,38 @@ public class GeminiLlmClient implements LlmClient {
                     String m = err.path("message").asString("");
                     if (!s.isBlank()) errorStatus = s;
                     if (!m.isBlank()) errorMessage = m;
+                    JsonNode arr = err.path("details");
+                    if (arr.isArray()) {
+                        for (JsonNode d : arr) {
+                            String retryDelay = d.path("retryDelay").asString("");
+                            if (!retryDelay.isBlank()) {
+                                details.append(" retryDelay=").append(retryDelay);
+                            }
+                            JsonNode violations = d.path("violations");
+                            if (violations.isArray()) {
+                                for (JsonNode v : violations) {
+                                    String quotaId = v.path("quotaId").asString("");
+                                    String quotaValue = v.path("quotaValue").asString("");
+                                    if (!quotaId.isBlank()) {
+                                        details.append(" quotaId=").append(quotaId);
+                                        if (!quotaValue.isBlank()) {
+                                            details.append("=").append(quotaValue);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } catch (Exception ignored) {
                 errorMessage = body;
             }
         }
         String sanitized = sanitizeMessage(errorMessage);
-        return sanitized.isBlank()
+        String base = sanitized.isBlank()
                 ? "Gemini HTTP " + statusCode + " [" + errorStatus + "]"
                 : "Gemini HTTP " + statusCode + " [" + errorStatus + "]: " + sanitized;
+        return base + details;
     }
 
     private String sanitizeMessage(String msg) {
@@ -149,8 +173,8 @@ public class GeminiLlmClient implements LlmClient {
         if (apiKey != null && !apiKey.isBlank()) {
             cleaned = cleaned.replace(apiKey, "[REDACTED]");
         }
-        if (cleaned.length() > 220) {
-            cleaned = cleaned.substring(0, 220) + "...";
+        if (cleaned.length() > 500) {
+            cleaned = cleaned.substring(0, 500) + "...";
         }
         return cleaned;
     }

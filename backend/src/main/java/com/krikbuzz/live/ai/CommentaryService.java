@@ -216,9 +216,11 @@ public class CommentaryService {
                 } else {
                     templateErrorCount.incrementAndGet();
                     if (ex.getMessage() != null && ex.getMessage().contains("HTTP 429")) {
-                        providerCooldownUntilMs = System.currentTimeMillis() + 15_000L;
-                        log.warn("Commentary pausing LLM calls for 15s after HTTP 429 match={} seq={}",
-                                ball.matchId(), ball.seq());
+                        boolean daily = ex.getMessage().contains("PerDay");
+                        long cooldownMs = daily ? 300_000L : 60_000L;
+                        providerCooldownUntilMs = System.currentTimeMillis() + cooldownMs;
+                        log.warn("Commentary pausing LLM calls for {}s after HTTP 429 (daily={}) match={} seq={}",
+                                cooldownMs / 1000L, daily, ball.matchId(), ball.seq());
                     }
                 }
                 log.info("Commentary LLM fallback match={} seq={} reason={} detail={}",
