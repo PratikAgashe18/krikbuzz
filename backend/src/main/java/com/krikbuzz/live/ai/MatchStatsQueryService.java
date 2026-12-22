@@ -1,0 +1,414 @@
+package com.krikbuzz.live.ai;
+
+import com.krikbuzz.live.match.BallEntity;
+import com.krikbuzz.live.match.ExtraType;
+import com.krikbuzz.live.match.MatchDtos.BallDto;
+import com.krikbuzz.live.match.MatchDtos.BatterStatDto;
+import com.krikbuzz.live.match.MatchDtos.BowlerStatDto;
+import com.krikbuzz.live.match.MatchDtos.ScorecardDto;
+import com.krikbuzz.live.match.MatchEntity;
+import com.krikbuzz.live.match.ScorecardCalculator;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Computes all answers for Ask the Match and Innings Summary strictly from stored balls
+ * of the current runId. Zero LLM math is ever trusted.
+ */
+public final class MatchStatsQueryService {
+
+    public enum QueryType {
+        TOP_SCORER,
+        BATTER_RUNS,
+        BOWLER_FIGURES,
+        SCORE,
+        RUN_RATE,
+        WICKETS,
+        EXTRAS,
+        FOURS,
+        SIXES,
+        LAST_OVER,
+        TARGET,
+        UNSUPPORTED
+    }
+
+    public record QueryResult(
+            QueryType queryType,
+            String templateAnswer,
+            Map<String, Object> facts,
+            Set<String> allowedNumbers,
+            Set<String> allowedNames,
+            Set<String> requiredNames
+    ) {
+    }
+
+    public record InningsStatsResult(
+            int innings,
+            String battingTeam,
+            int runs,
+            int wickets,
+            String oversDisplay,
+            List<String> templateHighlights,
+            Map<String, Object> facts,
+            Set<String> allowedNumbers,
+            Set<String> allowedNames
+    ) {
+    }
+
+    private MatchStatsQueryService() {
+    }
+
+    public static QueryResult execute(
+            QueryType type,
+            String requestedPlayer,
+            MatchEntity match,
+            List<BallEntity> currentRunBalls
+    ) {
+        if (type == QueryType.UNSUPPORTED) {
+            return new QueryResult(
+                    type,
+                    "I can only answer questions about the current match data: score, run rate, wickets, extras, fours, sixes, last over, target, top scorer, batter runs, and bowler figures.",
+                    Map.of(), Set.of(), Set.of(), Set.of()
+            );
+        }
+
+        if (currentRunBalls.isEmpty()) {
+            return new QueryResult(
+                    type,
+                    "No balls have been bowled yet in the current run of " + match.getTitle() + ".",
+                    Map.of("match", match.getTitle()), Set.of("0"), Set.of(), Set.of()
+            );
+        }
+
+        ScorecardDto sc = ScorecardCalculator.calculate(match, currentRunBalls);
+        String battingTeam = sc.innings() == 1 ? match.getTeamA() : match.getTeamB();
+        String bowlingTeam = sc.innings() == 1 ? match.getTeamB() : match.getTeamA();
+
+        return switch (type) {
+            case SCORE -> {
+                String ans = "%s are %d/%d in %s overs (innings %d).".formatted(
+                        battingTeam, sc.runs(), sc.wickets(), sc.overs(), sc.innings());
+                yield new QueryResult(type, ans,
+                        Map.of("team", battingTeam, "runs", sc.runs(), "wickets", sc.wickets(),
+                                "overs", sc.overs(), "innings", sc.innings()),
+                        uniqueSet(String.valueOf(sc.runs()), String.valueOf(sc.wickets()),
+                                sc.overs(), String.valueOf(sc.innings())),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case RUN_RATE -> {
+                String rr = String.format(Locale.ROOT, "%.2f", sc.runRate());
+                String ans = "Current run rate is %s (%d/%d in %s overs).".formatted(
+                        rr, sc.runs(), sc.wickets(), sc.overs());
+                yield new QueryResult(type, ans,
+                        Map.of("runRate", rr, "runs", sc.runs(), "wickets", sc.wickets(), "overs", sc.overs()),
+                        uniqueSet(rr, String.valueOf(sc.runs()), String.valueOf(sc.wickets()), sc.overs()),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case WICKETS -> {
+                String ans = "%s have lost %d wicket%s in %s overs.".formatted(
+                        battingTeam, sc.wickets(), sc.wickets() == 1 ? "" : "s", sc.overs());
+                yield new QueryResult(type, ans,
+                        Map.of("team", battingTeam, "wickets", sc.wickets(), "overs", sc.overs()),
+                        uniqueSet(String.valueOf(sc.wickets()), sc.overs()),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case EXTRAS -> {
+                var e = sc.extras();
+                String ans = "Extras total %d (wides: %d, no-balls: %d, byes: %d, leg-byes: %d).".formatted(
+                        e.total(), e.wides(), e.noBalls(), e.byes(), e.legByes());
+                yield new QueryResult(type, ans,
+                        Map.of("total", e.total(), "wides", e.wides(), "noBalls", e.noBalls(),
+                                "byes", e.byes(), "legByes", e.legByes()),
+                        uniqueSet(String.valueOf(e.total()), String.valueOf(e.wides()),
+                                String.valueOf(e.noBalls()), String.valueOf(e.byes()), String.valueOf(e.legByes())),
+                        Set.of(), Set.of());
+            }
+            case FOURS -> {
+                long fours = activeBalls(currentRunBalls, sc.innings()).stream()
+                        .filter(b -> b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL)
+                        .filter(b -> b.getRunsBat() == 4).count();
+                String ans = "%d four%s have been hit in innings %d.".formatted(fours, fours == 1 ? "" : "s", sc.innings());
+                yield new QueryResult(type, ans,
+                        Map.of("fours", fours, "innings", sc.innings()),
+                        uniqueSet(String.valueOf(fours), String.valueOf(sc.innings())),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case SIXES -> {
+                long sixes = activeBalls(currentRunBalls, sc.innings()).stream()
+                        .filter(b -> b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL)
+                        .filter(b -> b.getRunsBat() == 6).count();
+                String ans = "%d six%s have been hit in innings %d.".formatted(sixes, sixes == 1 ? "" : "es", sc.innings());
+                yield new QueryResult(type, ans,
+                        Map.of("sixes", sixes, "innings", sc.innings()),
+                        uniqueSet(String.valueOf(sixes), String.valueOf(sc.innings())),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case TARGET -> {
+                if (sc.target() == null) {
+                    String ans = "No target is set yet because innings 1 is still in progress (%d/%d in %s overs)."
+                            .formatted(sc.runs(), sc.wickets(), sc.overs());
+                    yield new QueryResult(type, ans,
+                            Map.of("innings", 1, "runs", sc.runs(), "wickets", sc.wickets(), "overs", sc.overs()),
+                            uniqueSet("1", String.valueOf(sc.runs()), String.valueOf(sc.wickets()), sc.overs()),
+                            uniqueSet(battingTeam), Set.of());
+                }
+                String ans = "The target is %d; %s need %d more run%s.".formatted(
+                        sc.target(), battingTeam, sc.requiredRuns(), sc.requiredRuns() == 1 ? "" : "s");
+                yield new QueryResult(type, ans,
+                        Map.of("target", sc.target(), "requiredRuns", sc.requiredRuns(), "team", battingTeam),
+                        uniqueSet(String.valueOf(sc.target()), String.valueOf(sc.requiredRuns())),
+                        uniqueSet(battingTeam), Set.of());
+            }
+            case LAST_OVER -> {
+                List<BallEntity> innBalls = activeBalls(currentRunBalls, sc.innings());
+                int lastOver = innBalls.get(innBalls.size() - 1).getOverNum();
+                List<BallEntity> overBalls = innBalls.stream().filter(b -> b.getOverNum() == lastOver).toList();
+                int overRuns = overBalls.stream().mapToInt(b -> b.getRunsBat() + b.getExtras()).sum();
+                long overWickets = overBalls.stream().filter(BallEntity::isWicket).count();
+                String bowler = overBalls.get(0).getBowler();
+                String ans = "Over %d (bowled by %s): %d run%s and %d wicket%s.".formatted(
+                        lastOver, bowler, overRuns, overRuns == 1 ? "" : "s",
+                        overWickets, overWickets == 1 ? "" : "s");
+                yield new QueryResult(type, ans,
+                        Map.of("over", lastOver, "bowler", bowler, "runs", overRuns, "wickets", overWickets),
+                        uniqueSet(String.valueOf(lastOver), String.valueOf(overRuns), String.valueOf(overWickets)),
+                        uniqueSet(bowler), uniqueSet(bowler));
+            }
+            case TOP_SCORER -> {
+                // Highest runs first, then fewest balls faced, then name for deterministic tie-break.
+                BatterStatDto top = sc.batters().stream()
+                        .min(Comparator.comparingInt(BatterStatDto::runs).reversed()
+                                .thenComparingInt(BatterStatDto::ballsFaced)
+                                .thenComparing(BatterStatDto::name))
+                        .orElse(null);
+                if (top == null) {
+                    yield new QueryResult(type, "No batter data is available yet.", Map.of(), Set.of(), Set.of(), Set.of());
+                }
+                String ans = "Top scorer in innings %d is %s with %d run%s off %d ball%s (%d fours, %d sixes).".formatted(
+                        sc.innings(), top.name(), top.runs(), top.runs() == 1 ? "" : "s",
+                        top.ballsFaced(), top.ballsFaced() == 1 ? "" : "s", top.fours(), top.sixes());
+                yield new QueryResult(type, ans,
+                        Map.of("player", top.name(), "runs", top.runs(), "ballsFaced", top.ballsFaced(),
+                                "fours", top.fours(), "sixes", top.sixes(), "innings", sc.innings()),
+                        uniqueSet(String.valueOf(top.runs()), String.valueOf(top.ballsFaced()),
+                                String.valueOf(top.fours()), String.valueOf(top.sixes()),
+                                String.valueOf(sc.innings())),
+                        uniqueSet(top.name()), uniqueSet(top.name()));
+            }
+            case BATTER_RUNS -> {
+                BatterStatDto b = findBatter(currentRunBalls, requestedPlayer);
+                if (b == null) {
+                    yield new QueryResult(QueryType.UNSUPPORTED,
+                            "I could not find stored batting stats for that player in the current run.",
+                            Map.of(), Set.of(), Set.of(), Set.of());
+                }
+                String ans = "%s has scored %d run%s off %d ball%s (%d fours, %d sixes).".formatted(
+                        b.name(), b.runs(), b.runs() == 1 ? "" : "s",
+                        b.ballsFaced(), b.ballsFaced() == 1 ? "" : "s", b.fours(), b.sixes());
+                yield new QueryResult(type, ans,
+                        Map.of("player", b.name(), "runs", b.runs(), "ballsFaced", b.ballsFaced(),
+                                "fours", b.fours(), "sixes", b.sixes()),
+                        uniqueSet(String.valueOf(b.runs()), String.valueOf(b.ballsFaced()),
+                                String.valueOf(b.fours()), String.valueOf(b.sixes())),
+                        uniqueSet(b.name()), uniqueSet(b.name()));
+            }
+            case BOWLER_FIGURES -> {
+                BowlerStatDto bw = findBowler(currentRunBalls, requestedPlayer);
+                if (bw == null) {
+                    yield new QueryResult(QueryType.UNSUPPORTED,
+                            "I could not find stored bowling figures for that player in the current run.",
+                            Map.of(), Set.of(), Set.of(), Set.of());
+                }
+                String ans = "%s has figures of %d/%d in %s overs (economy %.2f).".formatted(
+                        bw.name(), bw.wickets(), bw.runsConceded(), bw.overs(), bw.economy());
+                String econ = String.format(Locale.ROOT, "%.2f", bw.economy());
+                yield new QueryResult(type, ans,
+                        Map.of("bowler", bw.name(), "wickets", bw.wickets(), "runsConceded", bw.runsConceded(),
+                                "overs", bw.overs(), "economy", econ),
+                        uniqueSet(String.valueOf(bw.wickets()), String.valueOf(bw.runsConceded()), bw.overs(), econ),
+                        uniqueSet(bw.name(), bowlingTeam), uniqueSet(bw.name()));
+            }
+            case UNSUPPORTED -> throw new IllegalStateException("Handled above");
+        };
+    }
+
+    public static InningsStatsResult computeInningsSummaryStats(
+            MatchEntity match,
+            int innings,
+            List<BallEntity> inningsBalls
+    ) {
+        String battingTeam = innings == 1 ? match.getTeamA() : match.getTeamB();
+        String bowlingTeam = innings == 1 ? match.getTeamB() : match.getTeamA();
+
+        int runs = 0;
+        int wickets = 0;
+        int legal = 0;
+        int extras = 0;
+        Map<String, int[]> batters = new LinkedHashMap<>(); // [runs, balls, fours, sixes]
+        Map<String, int[]> bowlers = new LinkedHashMap<>(); // [legal, runsConceded, wickets]
+
+        for (BallEntity b : inningsBalls) {
+            int total = b.getRunsBat() + b.getExtras();
+            runs += total;
+            extras += b.getExtras();
+            if (b.isWicket()) wickets++;
+            if (b.isLegal()) legal++;
+
+            int[] ba = batters.computeIfAbsent(b.getBatter(), k -> new int[4]);
+            if (b.getExtraType() != ExtraType.WIDE) ba[1]++;
+            if (b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL) {
+                ba[0] += b.getRunsBat();
+                if (b.getRunsBat() == 4) ba[2]++;
+                if (b.getRunsBat() == 6) ba[3]++;
+            }
+
+            int[] bw = bowlers.computeIfAbsent(b.getBowler(), k -> new int[3]);
+            if (b.isLegal()) bw[0]++;
+            if (b.getExtraType() == ExtraType.WIDE || b.getExtraType() == ExtraType.NO_BALL) {
+                bw[1] += total;
+            } else if (b.getExtraType() == ExtraType.NONE) {
+                bw[1] += b.getRunsBat();
+            }
+            if (b.isWicket()) bw[2]++;
+        }
+
+        String oversDisplay = ScorecardCalculator.formatOvers(legal);
+        String rr = String.format(Locale.ROOT, "%.2f", ScorecardCalculator.computeRate(runs, legal));
+
+        Set<String> allowedNumbers = uniqueSet(
+                String.valueOf(innings), String.valueOf(runs), String.valueOf(wickets),
+                oversDisplay, rr, String.valueOf(extras)
+        );
+        Set<String> allowedNames = uniqueSet(battingTeam, bowlingTeam);
+
+        List<String> highlights = new ArrayList<>();
+        highlights.add("%s posted %d/%d in %s overs (RR %s).".formatted(
+                battingTeam, runs, wickets, oversDisplay, rr));
+
+        Map.Entry<String, int[]> topBat = batters.entrySet().stream()
+                .min(Comparator.<Map.Entry<String, int[]>>comparingInt(e -> e.getValue()[0]).reversed()
+                        .thenComparingInt(e -> e.getValue()[1])
+                        .thenComparing(Map.Entry::getKey))
+                .orElse(null);
+        if (topBat != null) {
+            int[] v = topBat.getValue();
+            allowedNames.add(topBat.getKey());
+            allowedNumbers.addAll(uniqueSet(
+                    String.valueOf(v[0]), String.valueOf(v[1]), String.valueOf(v[2]), String.valueOf(v[3])));
+            highlights.add("Top scorer: %s made %d off %d balls (%d fours, %d sixes).".formatted(
+                    topBat.getKey(), v[0], v[1], v[2], v[3]));
+        } else {
+            highlights.add("No batting performances recorded.");
+        }
+
+        Map.Entry<String, int[]> topBowl = bowlers.entrySet().stream()
+                .min(Comparator.<Map.Entry<String, int[]>>comparingInt(e -> e.getValue()[2]).reversed()
+                        .thenComparingInt(e -> e.getValue()[1])
+                        .thenComparing(Map.Entry::getKey))
+                .orElse(null);
+        if (topBowl != null) {
+            int[] v = topBowl.getValue();
+            String bOvers = ScorecardCalculator.formatOvers(v[0]);
+            allowedNames.add(topBowl.getKey());
+            allowedNumbers.addAll(uniqueSet(String.valueOf(v[2]), String.valueOf(v[1]), bOvers));
+            highlights.add("Best bowling: %s took %d/%d in %s overs (%d extras conceded).".formatted(
+                    topBowl.getKey(), v[2], v[1], bOvers, extras));
+        } else {
+            highlights.add("Extras conceded: %d.".formatted(extras));
+        }
+
+        Map<String, Object> facts = Map.of(
+                "innings", innings, "battingTeam", battingTeam, "runs", runs, "wickets", wickets,
+                "overs", oversDisplay, "runRate", rr, "extras", extras, "highlights", highlights
+        );
+        return new InningsStatsResult(innings, battingTeam, runs, wickets, oversDisplay, highlights,
+                facts, allowedNumbers, allowedNames);
+    }
+
+    public static Set<String> ballAllowedNumbers(BallDto b) {
+        int total = b.runsBat() + b.extras();
+        return uniqueSet(
+                String.valueOf(b.innings()),
+                String.valueOf(b.over()),
+                String.valueOf(b.ballInOver()),
+                b.over() + "." + b.ballInOver(),
+                String.valueOf(b.runsBat()),
+                String.valueOf(b.extras()),
+                String.valueOf(total)
+        );
+    }
+
+    private static Set<String> uniqueSet(String... values) {
+        Set<String> set = new LinkedHashSet<>();
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                set.add(v);
+            }
+        }
+        return set;
+    }
+
+    private static List<BallEntity> activeBalls(List<BallEntity> runBalls, int activeInnings) {
+        return runBalls.stream().filter(b -> b.getInnings() == activeInnings).toList();
+    }
+
+    private static BatterStatDto findBatter(List<BallEntity> runBalls, String nameQuery) {
+        if (nameQuery == null || nameQuery.isBlank()) return null;
+        String q = nameQuery.trim().toLowerCase(Locale.ROOT);
+        Map<String, int[]> acc = new LinkedHashMap<>();
+        for (BallEntity b : runBalls) {
+            int[] v = acc.computeIfAbsent(b.getBatter(), k -> new int[4]);
+            if (b.getExtraType() != ExtraType.WIDE) v[1]++;
+            if (b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL) {
+                v[0] += b.getRunsBat();
+                if (b.getRunsBat() == 4) v[2]++;
+                if (b.getRunsBat() == 6) v[3]++;
+            }
+        }
+        return acc.entrySet().stream()
+                .filter(e -> e.getKey().toLowerCase(Locale.ROOT).contains(q))
+                .findFirst()
+                .map(e -> {
+                    int[] v = e.getValue();
+                    double sr = v[1] == 0 ? 0.0 : (v[0] * 100.0) / v[1];
+                    return new BatterStatDto(e.getKey(), v[0], v[1], v[2], v[3], sr, false, false);
+                })
+                .orElse(null);
+    }
+
+    private static BowlerStatDto findBowler(List<BallEntity> runBalls, String nameQuery) {
+        if (nameQuery == null || nameQuery.isBlank()) return null;
+        String q = nameQuery.trim().toLowerCase(Locale.ROOT);
+        Map<String, int[]> acc = new LinkedHashMap<>();
+        for (BallEntity b : runBalls) {
+            int[] v = acc.computeIfAbsent(b.getBowler(), k -> new int[3]);
+            if (b.isLegal()) v[0]++;
+            if (b.getExtraType() == ExtraType.WIDE || b.getExtraType() == ExtraType.NO_BALL) {
+                v[1] += b.getRunsBat() + b.getExtras();
+            } else if (b.getExtraType() == ExtraType.NONE) {
+                v[1] += b.getRunsBat();
+            }
+            if (b.isWicket()) v[2]++;
+        }
+        return acc.entrySet().stream()
+                .filter(e -> e.getKey().toLowerCase(Locale.ROOT).contains(q))
+                .findFirst()
+                .map(e -> {
+                    int[] v = e.getValue();
+                    return new BowlerStatDto(
+                            e.getKey(),
+                            ScorecardCalculator.formatOvers(v[0]),
+                            v[0], v[1], v[2],
+                            ScorecardCalculator.computeRate(v[1], v[0])
+                    );
+                })
+                .orElse(null);
+    }
+}

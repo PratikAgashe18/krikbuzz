@@ -1,5 +1,7 @@
 package com.krikbuzz.live.simulator;
 
+import com.krikbuzz.live.ai.CommentaryService;
+import com.krikbuzz.live.ai.InningsSummaryService;
 import com.krikbuzz.live.match.BallEntity;
 import com.krikbuzz.live.match.BallRepository;
 import com.krikbuzz.live.match.MatchDtos.BallDto;
@@ -46,6 +48,8 @@ public class MatchBallService {
     private final RunRetentionService runRetentionService;
     private final MatchEventPublisher eventPublisher;
     private final PredictionScoringService predictionScoringService;
+    private final CommentaryService commentaryService;
+    private final InningsSummaryService inningsSummaryService;
     private final SimulatorProperties properties;
     private final RandomGenerator random = new Random();
 
@@ -56,6 +60,8 @@ public class MatchBallService {
             RunRetentionService runRetentionService,
             MatchEventPublisher eventPublisher,
             PredictionScoringService predictionScoringService,
+            CommentaryService commentaryService,
+            InningsSummaryService inningsSummaryService,
             SimulatorProperties properties
     ) {
         this.matchRepository = matchRepository;
@@ -64,6 +70,8 @@ public class MatchBallService {
         this.runRetentionService = runRetentionService;
         this.eventPublisher = eventPublisher;
         this.predictionScoringService = predictionScoringService;
+        this.commentaryService = commentaryService;
+        this.inningsSummaryService = inningsSummaryService;
         this.properties = properties;
     }
 
@@ -142,12 +150,19 @@ public class MatchBallService {
         BallDto dto = BallDto.from(ballEntity);
         // Published strictly after DB commit; Redis failures are caught and never stop the simulator.
         eventPublisher.publishBallAfterCommit(dto);
+        // Async commentary on bounded queue after commit; never delays balls.
+        commentaryService.scheduleAfterCommit(dto);
 
         // Score predictions when an over ends OR when an innings ends mid-over.
         boolean overCompleted = next.currentOver() != generated.over();
         if (overCompleted || next.inningsEnded()) {
             predictionScoringService.scoreCompletedOver(
                     match.getId(), match.getCurrentRunId(), generated.innings(), generated.over());
+        }
+        // Async innings summary (3 highlights, created once per innings) when an innings ends.
+        if (next.inningsEnded()) {
+            inningsSummaryService.scheduleAfterCommit(
+                    match.getId(), match.getCurrentRunId(), generated.innings());
         }
         return dto;
     }

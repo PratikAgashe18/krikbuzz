@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
@@ -19,10 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -67,6 +62,9 @@ class AuthIntegrationTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private com.krikbuzz.live.chat.ChatRateLimiter chatRateLimiter;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.krikbuzz.live.ai.AskRateLimiter askRateLimiter;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -88,6 +86,8 @@ class AuthIntegrationTest {
     @BeforeEach
     void resetNonAdminUsers() {
         org.mockito.Mockito.when(chatRateLimiter.allow(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        org.mockito.Mockito.when(askRateLimiter.allow(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        jdbcTemplate.update("DELETE FROM innings_summaries");
         jdbcTemplate.update("DELETE FROM chat_messages");
         jdbcTemplate.update("DELETE FROM prediction_scores");
         jdbcTemplate.update("DELETE FROM predictions");
@@ -110,17 +110,6 @@ class AuthIntegrationTest {
                 """);
         jdbcTemplate.update("DELETE FROM users WHERE LOWER(email) <> 'admin@krikbuzz.test'");
         adminSeeder.seed();
-    }
-
-    @TestConfiguration
-    static class SecurityProbeControllers {
-        @RestController
-        static class ProbeController {
-            @PostMapping("/api/matches/{id}/ask")
-            Map<String, Object> ask(@PathVariable String id) {
-                return Map.of("answer", "ok");
-            }
-        }
     }
 
     @Test
@@ -291,8 +280,13 @@ class AuthIntegrationTest {
                                 """))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/api/matches/demo/ask")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
-                .andExpect(status().isOk());
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"question":"What is the score?"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").isNotEmpty());
         mockMvc.perform(post("/api/matches/demo/simulate")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
                 .andExpect(status().isForbidden())

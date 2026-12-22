@@ -47,7 +47,8 @@ public class SecurityConfig {
                                 "/api/matches",
                                 "/api/matches/{id}/balls",
                                 "/api/matches/{id}/scorecard",
-                                "/api/matches/{id}/leaderboard"
+                                "/api/matches/{id}/leaderboard",
+                                "/api/matches/{id}/summaries"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers("/ws").permitAll()

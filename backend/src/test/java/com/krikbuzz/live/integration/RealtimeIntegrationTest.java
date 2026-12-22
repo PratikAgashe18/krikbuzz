@@ -55,7 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "krikbuzz.allowed-origins=http://localhost:3000,http://localhost:8080",
                 "krikbuzz.simulator.enabled=false",
                 "krikbuzz.realtime.redis-listener-enabled=true",
-                "krikbuzz.realtime.reconcile-interval-ms=60000"
+                "krikbuzz.realtime.reconcile-interval-ms=60000",
+                "krikbuzz.ai.async-enabled=false"
         }
 )
 @Testcontainers(disabledWithoutDocker = true)

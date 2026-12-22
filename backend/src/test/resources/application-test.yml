@@ -13,3 +13,5 @@ krikbuzz:
     redis-listener-enabled: false
   predictions:
     recovery-enabled: false
+  ai:
+    async-enabled: false

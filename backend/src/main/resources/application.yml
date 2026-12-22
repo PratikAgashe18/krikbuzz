@@ -58,6 +58,12 @@ krikbuzz:
     moderation-timeout-ms: ${MODERATION_TIMEOUT_MS:4000}
     rpm-limit: ${LLM_RPM_LIMIT:30}
     reserved-interactive: ${LLM_RESERVED_INTERACTIVE:10}
+  ai:
+    async-enabled: ${AI_ASYNC_ENABLED:true}
+    commentary-queue-capacity: ${AI_COMMENTARY_QUEUE_CAPACITY:128}
+    summary-queue-capacity: ${AI_SUMMARY_QUEUE_CAPACITY:32}
+    ask-rate-limit-max: ${ASK_RATE_LIMIT_MAX:5}
+    ask-rate-limit-window-ms: ${ASK_RATE_LIMIT_WINDOW_MS:60000}
 
 logging:
   level:
