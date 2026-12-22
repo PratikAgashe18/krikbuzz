@@ -18,7 +18,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "krikbuzz.jwt.secret=test-only-jwt-signing-key-that-exceeds-32-bytes",
+        "krikbuzz.admin.email=",
+        "krikbuzz.admin.password="
+})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class SchemaMigrationIntegrationTest {

@@ -30,6 +30,13 @@ server:
 krikbuzz:
   instance-id: ${APP_INSTANCE_ID:app-local}
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8080}
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Krikbuzz Admin}
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}
     retain-demo-runs: ${DEMO_RETAIN_RUNS:20}
