@@ -43,6 +43,12 @@ krikbuzz:
     interval-ms: ${DEMO_SIMULATOR_INTERVAL_MS:2500}
     lock-ttl-ms: ${DEMO_SIMULATOR_LOCK_TTL_MS:8000}
     demo-overs-limit: ${DEMO_OVERS_LIMIT:20}
+  realtime:
+    redis-listener-enabled: ${REALTIME_REDIS_LISTENER_ENABLED:true}
+    send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:2000}
+    send-buffer-size-bytes: ${WS_SEND_BUFFER_SIZE_BYTES:131072}
+    replay-batch-size: ${WS_REPLAY_BATCH_SIZE:200}
+    reconcile-interval-ms: ${WS_RECONCILE_INTERVAL_MS:3000}
   llm:
     provider: ${LLM_PROVIDER:none}
     model: ${LLM_MODEL:gemini-2.0-flash}

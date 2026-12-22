@@ -9,3 +9,5 @@ spring:
 krikbuzz:
   simulator:
     enabled: false
+  realtime:
+    redis-listener-enabled: false

@@ -9,6 +9,7 @@ import com.krikbuzz.live.match.MatchRunEntity;
 import com.krikbuzz.live.match.MatchRunRepository;
 import com.krikbuzz.live.match.MatchStatus;
 import com.krikbuzz.live.match.RunRetentionService;
+import com.krikbuzz.live.realtime.MatchEventPublisher;
 import com.krikbuzz.live.simulator.CricketEngine.BallInput;
 import com.krikbuzz.live.simulator.CricketEngine.GeneratedBall;
 import com.krikbuzz.live.simulator.CricketEngine.State;
@@ -42,6 +43,7 @@ public class MatchBallService {
     private final MatchRunRepository matchRunRepository;
     private final BallRepository ballRepository;
     private final RunRetentionService runRetentionService;
+    private final MatchEventPublisher eventPublisher;
     private final SimulatorProperties properties;
     private final RandomGenerator random = new Random();
 
@@ -50,12 +52,14 @@ public class MatchBallService {
             MatchRunRepository matchRunRepository,
             BallRepository ballRepository,
             RunRetentionService runRetentionService,
+            MatchEventPublisher eventPublisher,
             SimulatorProperties properties
     ) {
         this.matchRepository = matchRepository;
         this.matchRunRepository = matchRunRepository;
         this.ballRepository = ballRepository;
         this.runRetentionService = runRetentionService;
+        this.eventPublisher = eventPublisher;
         this.properties = properties;
     }
 
@@ -131,7 +135,10 @@ public class MatchBallService {
         match.setUpdatedAt(now);
         matchRepository.save(match);
 
-        return BallDto.from(ballEntity);
+        BallDto dto = BallDto.from(ballEntity);
+        // Published strictly after DB commit; Redis failures are caught and never stop the simulator.
+        eventPublisher.publishBallAfterCommit(dto);
+        return dto;
     }
 
     private State startNewRun(MatchEntity match, Instant now) {
