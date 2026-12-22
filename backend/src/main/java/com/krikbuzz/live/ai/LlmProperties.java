@@ -17,7 +17,7 @@ public record LlmProperties(
             provider = "none";
         }
         if (model == null || model.isBlank()) {
-            model = "gemini-2.0-flash";
+            model = "gemini-3.5-flash-lite";
         }
         if (timeoutMs <= 0) {
             timeoutMs = 2000L;

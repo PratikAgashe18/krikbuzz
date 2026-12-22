@@ -64,10 +64,19 @@ public class GeminiLlmClient implements LlmClient {
         }
 
         String url = baseUrl + "/v1beta/models/" + model + ":generateContent";
+        Map<String, Object> generationConfig = model.startsWith("gemini-3")
+                ? Map.of(
+                        "thinkingConfig", Map.of("thinkingLevel", "minimal"),
+                        "maxOutputTokens", 128
+                )
+                : Map.of(
+                        "temperature", 0.0,
+                        "maxOutputTokens", 128
+                );
         Map<String, Object> body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))),
-                "generationConfig", Map.of("temperature", 0.0, "maxOutputTokens", 128)
+                "generationConfig", generationConfig
         );
 
         try {
