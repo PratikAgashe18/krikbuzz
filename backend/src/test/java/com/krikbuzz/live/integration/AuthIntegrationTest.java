@@ -84,6 +84,25 @@ class AuthIntegrationTest {
 
     @BeforeEach
     void resetNonAdminUsers() {
+        jdbcTemplate.update("DELETE FROM prediction_scores");
+        jdbcTemplate.update("DELETE FROM predictions");
+        jdbcTemplate.update("DELETE FROM user_scores");
+        jdbcTemplate.update("DELETE FROM scored_overs");
+        jdbcTemplate.update("DELETE FROM balls");
+        jdbcTemplate.update("""
+                INSERT INTO match_runs (run_id, match_id, run_number, is_current, started_at, ended_at)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'demo', 1, TRUE, NOW(), NULL)
+                ON CONFLICT (run_id) DO UPDATE SET is_current = TRUE, ended_at = NULL, run_number = 1
+                """);
+        jdbcTemplate.update("DELETE FROM match_runs WHERE match_id = 'demo' AND run_id <> '00000000-0000-0000-0000-000000000001'");
+        jdbcTemplate.update("""
+                UPDATE matches
+                SET overs_limit = 20, current_run_id = '00000000-0000-0000-0000-000000000001',
+                    run_number = 1, last_seq = 0, innings = 1, current_over = 0, ball_in_over = 0,
+                    target_runs = NULL, innings1_runs = 0, innings1_wickets = 0, innings1_balls = 0,
+                    innings2_runs = 0, innings2_wickets = 0, innings2_balls = 0
+                WHERE id = 'demo'
+                """);
         jdbcTemplate.update("DELETE FROM users WHERE LOWER(email) <> 'admin@krikbuzz.test'");
         adminSeeder.seed();
     }
@@ -92,11 +111,6 @@ class AuthIntegrationTest {
     static class SecurityProbeControllers {
         @RestController
         static class ProbeController {
-            @PostMapping("/api/matches/{id}/predictions")
-            Map<String, Object> predict(@PathVariable String id) {
-                return Map.of("ok", true);
-            }
-
             @PostMapping("/api/matches/{id}/chat")
             Map<String, Object> chat(@PathVariable String id) {
                 return Map.of("ok", true);
@@ -263,8 +277,12 @@ class AuthIntegrationTest {
 
         // FAN passes auth on fan endpoints, gets 403 on simulate, denied on unknown /api route
         mockMvc.perform(post("/api/matches/demo/predictions")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
-                .andExpect(status().isOk());
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"innings":1,"over":1,"bucket":"6-10"}
+                                """))
+                .andExpect(status().isCreated());
         mockMvc.perform(post("/api/matches/demo/chat")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
                 .andExpect(status().isOk());

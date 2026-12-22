@@ -9,6 +9,7 @@ import com.krikbuzz.live.match.MatchRunEntity;
 import com.krikbuzz.live.match.MatchRunRepository;
 import com.krikbuzz.live.match.MatchStatus;
 import com.krikbuzz.live.match.RunRetentionService;
+import com.krikbuzz.live.prediction.PredictionScoringService;
 import com.krikbuzz.live.realtime.MatchEventPublisher;
 import com.krikbuzz.live.simulator.CricketEngine.BallInput;
 import com.krikbuzz.live.simulator.CricketEngine.GeneratedBall;
@@ -44,6 +45,7 @@ public class MatchBallService {
     private final BallRepository ballRepository;
     private final RunRetentionService runRetentionService;
     private final MatchEventPublisher eventPublisher;
+    private final PredictionScoringService predictionScoringService;
     private final SimulatorProperties properties;
     private final RandomGenerator random = new Random();
 
@@ -53,6 +55,7 @@ public class MatchBallService {
             BallRepository ballRepository,
             RunRetentionService runRetentionService,
             MatchEventPublisher eventPublisher,
+            PredictionScoringService predictionScoringService,
             SimulatorProperties properties
     ) {
         this.matchRepository = matchRepository;
@@ -60,6 +63,7 @@ public class MatchBallService {
         this.ballRepository = ballRepository;
         this.runRetentionService = runRetentionService;
         this.eventPublisher = eventPublisher;
+        this.predictionScoringService = predictionScoringService;
         this.properties = properties;
     }
 
@@ -118,7 +122,7 @@ public class MatchBallService {
                 generated.isLegal(),
                 now
         );
-        ballRepository.save(ballEntity);
+        ballRepository.saveAndFlush(ballEntity);
 
         match.setLastSeq(nextSeq);
         match.setStatus(MatchStatus.LIVE);
@@ -138,6 +142,13 @@ public class MatchBallService {
         BallDto dto = BallDto.from(ballEntity);
         // Published strictly after DB commit; Redis failures are caught and never stop the simulator.
         eventPublisher.publishBallAfterCommit(dto);
+
+        // Score predictions when an over ends OR when an innings ends mid-over.
+        boolean overCompleted = next.currentOver() != generated.over();
+        if (overCompleted || next.inningsEnded()) {
+            predictionScoringService.scoreCompletedOver(
+                    match.getId(), match.getCurrentRunId(), generated.innings(), generated.over());
+        }
         return dto;
     }
 
