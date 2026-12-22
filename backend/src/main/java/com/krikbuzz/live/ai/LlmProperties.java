@@ -1,0 +1,39 @@
+package com.krikbuzz.live.ai;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = "krikbuzz.llm")
+public record LlmProperties(
+        String provider,
+        String model,
+        String apiKey,
+        String baseUrl,
+        long timeoutMs,
+        int rpmLimit,
+        int reservedInteractive
+) {
+    public LlmProperties {
+        if (provider == null || provider.isBlank()) {
+            provider = "none";
+        }
+        if (model == null || model.isBlank()) {
+            model = "gemini-2.0-flash";
+        }
+        if (timeoutMs <= 0) {
+            timeoutMs = 2000L;
+        }
+        if (rpmLimit < 0) {
+            rpmLimit = 0;
+        }
+        if (reservedInteractive < 0) {
+            reservedInteractive = 0;
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "LlmProperties{provider='" + provider + "', model='" + model
+                + "', apiKey=[REDACTED], timeoutMs=" + timeoutMs
+                + ", rpmLimit=" + rpmLimit + ", reservedInteractive=" + reservedInteractive + "}";
+    }
+}

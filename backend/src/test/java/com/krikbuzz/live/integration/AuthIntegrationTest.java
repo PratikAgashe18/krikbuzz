@@ -64,6 +64,9 @@ class AuthIntegrationTest {
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.krikbuzz.live.chat.ChatRateLimiter chatRateLimiter;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -84,6 +87,8 @@ class AuthIntegrationTest {
 
     @BeforeEach
     void resetNonAdminUsers() {
+        org.mockito.Mockito.when(chatRateLimiter.allow(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        jdbcTemplate.update("DELETE FROM chat_messages");
         jdbcTemplate.update("DELETE FROM prediction_scores");
         jdbcTemplate.update("DELETE FROM predictions");
         jdbcTemplate.update("DELETE FROM user_scores");
@@ -111,11 +116,6 @@ class AuthIntegrationTest {
     static class SecurityProbeControllers {
         @RestController
         static class ProbeController {
-            @PostMapping("/api/matches/{id}/chat")
-            Map<String, Object> chat(@PathVariable String id) {
-                return Map.of("ok", true);
-            }
-
             @PostMapping("/api/matches/{id}/ask")
             Map<String, Object> ask(@PathVariable String id) {
                 return Map.of("answer", "ok");
@@ -284,8 +284,12 @@ class AuthIntegrationTest {
                                 """))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/api/matches/demo/chat")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
-                .andExpect(status().isOk());
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"text":"Great match!"}
+                                """))
+                .andExpect(status().isCreated());
         mockMvc.perform(post("/api/matches/demo/ask")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fanToken))
                 .andExpect(status().isOk());
