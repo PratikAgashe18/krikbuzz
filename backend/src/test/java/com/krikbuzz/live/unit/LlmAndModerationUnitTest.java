@@ -68,7 +68,7 @@ class LlmAndModerationUnitTest {
 
     @Test
     void moderationUsesLlmAndFallsBackOnTimeoutOrError() {
-        LlmProperties props = new LlmProperties("gemini", "gemini-3.5-flash-lite", "fake-key", "", 250, 30, 10);
+        LlmProperties props = new LlmProperties("gemini", "gemini-3.5-flash-lite", "fake-key", "", 250, 250, 30, 10);
 
         // LLM returns BLOCK
         LlmClient blocker = mock(LlmClient.class);
@@ -101,7 +101,7 @@ class LlmAndModerationUnitTest {
         when(broken.complete(anyString(), anyString(), any(), any()))
                 .thenThrow(new LlmException(LlmException.Reason.PROVIDER_ERROR, "429 quota"));
         assertThat(new ModerationService(broken, props).moderate("great yorker").allowed()).isTrue();
-        assertThat(ModerationService.MAX_MODERATION_TIMEOUT_MS).isEqualTo(2000L);
+        assertThat(ModerationService.DEFAULT_MODERATION_TIMEOUT_MS).isEqualTo(4000L);
 
         // LLM returns garbage reply -> falls back cleanly to blocklist (allows clean, blocks abusive)
         LlmClient garbage = mock(LlmClient.class);

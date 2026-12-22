@@ -9,7 +9,7 @@ import com.krikbuzz.live.realtime.MatchEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
@@ -23,6 +23,7 @@ public class ChatService {
     private final ChatRateLimiter rateLimiter;
     private final ModerationService moderationService;
     private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
     private final MatchEventPublisher eventPublisher;
 
     public ChatService(
@@ -30,16 +31,21 @@ public class ChatService {
             ChatRateLimiter rateLimiter,
             ModerationService moderationService,
             JdbcTemplate jdbcTemplate,
+            TransactionTemplate transactionTemplate,
             MatchEventPublisher eventPublisher
     ) {
         this.matchRepository = matchRepository;
         this.rateLimiter = rateLimiter;
         this.moderationService = moderationService;
         this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = transactionTemplate;
         this.eventPublisher = eventPublisher;
     }
 
-    @Transactional
+    /**
+     * Intentionally NOT @Transactional so the external LLM moderation call never holds
+     * a database connection or lock. Only the final INSERT + afterCommit publish runs in a tx.
+     */
     public ChatMessageDto postMessage(String matchId, AuthenticatedUser user, ChatRequest request) {
         if (!matchRepository.existsById(matchId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found: " + matchId);
@@ -57,18 +63,20 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, decision.reason());
         }
 
-        UUID messageId = UUID.randomUUID();
-        Instant now = Instant.now();
-        jdbcTemplate.update(
-                """
-                INSERT INTO chat_messages (id, match_id, user_id, user_name, text, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                messageId, matchId, user.id(), user.name(), request.text(), Timestamp.from(now)
-        );
+        return transactionTemplate.execute(status -> {
+            UUID messageId = UUID.randomUUID();
+            Instant now = Instant.now();
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO chat_messages (id, match_id, user_id, user_name, text, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    messageId, matchId, user.id(), user.name(), request.text(), Timestamp.from(now)
+            );
 
-        ChatMessageDto dto = ChatMessageDto.of(messageId, matchId, user.id(), user.name(), request.text(), now);
-        eventPublisher.publishAfterCommit(matchId, dto);
-        return dto;
+            ChatMessageDto dto = ChatMessageDto.of(messageId, matchId, user.id(), user.name(), request.text(), now);
+            eventPublisher.publishAfterCommit(matchId, dto);
+            return dto;
+        });
     }
 }

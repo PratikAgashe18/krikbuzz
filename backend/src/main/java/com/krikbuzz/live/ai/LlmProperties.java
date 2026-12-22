@@ -9,6 +9,7 @@ public record LlmProperties(
         String apiKey,
         String baseUrl,
         long timeoutMs,
+        long moderationTimeoutMs,
         int rpmLimit,
         int reservedInteractive
 ) {
@@ -20,7 +21,10 @@ public record LlmProperties(
             model = "gemini-3.5-flash-lite";
         }
         if (timeoutMs <= 0) {
-            timeoutMs = 2000L;
+            timeoutMs = 4000L;
+        }
+        if (moderationTimeoutMs <= 0) {
+            moderationTimeoutMs = 4000L;
         }
         if (rpmLimit < 0) {
             rpmLimit = 0;
@@ -34,6 +38,7 @@ public record LlmProperties(
     public String toString() {
         return "LlmProperties{provider='" + provider + "', model='" + model
                 + "', apiKey=[REDACTED], timeoutMs=" + timeoutMs
+                + ", moderationTimeoutMs=" + moderationTimeoutMs
                 + ", rpmLimit=" + rpmLimit + ", reservedInteractive=" + reservedInteractive + "}";
     }
 }

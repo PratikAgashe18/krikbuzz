@@ -22,7 +22,7 @@ import java.util.concurrent.TimeoutException;
 @Service
 public class ModerationService {
 
-    public static final long MAX_MODERATION_TIMEOUT_MS = 2000L;
+    public static final long DEFAULT_MODERATION_TIMEOUT_MS = 4000L;
 
     private static final Logger log = LoggerFactory.getLogger(ModerationService.class);
 
@@ -42,7 +42,7 @@ public class ModerationService {
 
     public ModerationService(LlmClient llmClient, LlmProperties properties) {
         this.llmClient = llmClient;
-        this.timeoutMs = Math.min(MAX_MODERATION_TIMEOUT_MS, Math.max(100L, properties.timeoutMs()));
+        this.timeoutMs = Math.max(100L, properties.moderationTimeoutMs());
     }
 
     public record Decision(boolean allowed, String source, String reason) {
