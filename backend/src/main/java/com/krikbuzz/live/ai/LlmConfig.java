@@ -31,7 +31,8 @@ public class LlmConfig {
         }
 
         HttpClient httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(Math.max(500L, properties.timeoutMs())))
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofMillis(Math.min(1500L, Math.max(500L, properties.timeoutMs()))))
                 .build();
 
         return switch (provider) {
