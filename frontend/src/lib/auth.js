@@ -29,11 +29,15 @@ export function loadAuth() {
   if (typeof window === "undefined") return { token: null, user: null };
   try {
     const token = window.localStorage.getItem(TOKEN_KEY);
-    const rawUser = window.localStorage.getItem(USER_KEY);
-    if (!token || isTokenExpired(token)) {
-      clearAuth();
+    if (!token) {
       return { token: null, user: null };
     }
+    if (isTokenExpired(token)) {
+      // Remove expired credentials silently so listeners never recurse on krikbuzz-auth-change.
+      clearAuth(false);
+      return { token: null, user: null };
+    }
+    const rawUser = window.localStorage.getItem(USER_KEY);
     const user = rawUser ? JSON.parse(rawUser) : null;
     return { token, user };
   } catch {
@@ -59,13 +63,19 @@ export function saveAuth(token, user) {
 
 /**
  * Clears auth token and user profile from localStorage.
+ * @param {boolean} [notify=true] Whether to dispatch krikbuzz-auth-change.
  */
-export function clearAuth() {
+export function clearAuth(notify = true) {
   if (typeof window === "undefined") return;
   try {
+    const hadAny =
+      window.localStorage.getItem(TOKEN_KEY) !== null ||
+      window.localStorage.getItem(USER_KEY) !== null;
     window.localStorage.removeItem(TOKEN_KEY);
     window.localStorage.removeItem(USER_KEY);
-    window.dispatchEvent(new Event("krikbuzz-auth-change"));
+    if (notify && hadAny) {
+      window.dispatchEvent(new Event("krikbuzz-auth-change"));
+    }
   } catch {
     // Ignore storage errors.
   }

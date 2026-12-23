@@ -40,10 +40,11 @@ function ballBadge(ball) {
 
 /**
  * Animated ball-by-ball commentary feed using React Bits AnimatedList.
+ * Only mounts AnimatedList while visible so items never get stuck hidden inside inactive mobile tabs.
  * Commentary text is always rendered as plain React text nodes (never HTML).
- * @param {{balls: import("@/lib/types").BallDto[], commentaryMap: Record<number,string>}} props
+ * @param {{balls: import("@/lib/types").BallDto[], commentaryMap: Record<number,string>, visible?: boolean}} props
  */
-export default function BallFeedPanel({ balls, commentaryMap }) {
+export default function BallFeedPanel({ balls, commentaryMap, visible = true }) {
   const items = balls.slice(0, 40).map((ball) => ({
     id: ball.seq,
     ball,
@@ -66,7 +67,7 @@ export default function BallFeedPanel({ balls, commentaryMap }) {
         <div className="rounded-xl border border-[var(--border)] bg-[#0b120f] px-4 py-10 text-center text-xs text-[var(--muted)]">
           Waiting for the next delivery…
         </div>
-      ) : (
+      ) : visible ? (
         <AnimatedList
           items={items}
           width="100%"
@@ -114,7 +115,7 @@ export default function BallFeedPanel({ balls, commentaryMap }) {
             );
           }}
         />
-      )}
+      ) : null}
     </section>
   );
 }

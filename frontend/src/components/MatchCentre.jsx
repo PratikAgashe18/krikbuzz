@@ -42,12 +42,31 @@ export default function MatchCentre({ matchId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("live");
+  const [isDesktop, setIsDesktop] = useState(true);
 
   const streamRef = useRef(null);
   const flashTimerRef = useRef(null);
   const refreshTimerRef = useRef(null);
   const seenChatIdsRef = useRef(new Set());
   const lastSeqRef = useRef(0);
+  const currentRunIdRef = useRef(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const syncViewport = () => setIsDesktop(mq.matches);
+    syncViewport();
+    mq.addEventListener("change", syncViewport);
+    return () => mq.removeEventListener("change", syncViewport);
+  }, []);
+
+  const syncRunId = useCallback((nextRunId) => {
+    if (!nextRunId) return;
+    if (currentRunIdRef.current && currentRunIdRef.current !== nextRunId) {
+      // Clear summaries belonging to the previous run as soon as a new run starts.
+      setSummaries((prev) => prev.filter((s) => s.runId === nextRunId));
+    }
+    currentRunIdRef.current = nextRunId;
+  }, []);
 
   useEffect(() => {
     const syncAuth = () => setUser(loadAuth().user);
@@ -63,6 +82,7 @@ export default function MatchCentre({ matchId }) {
   const refreshScorecard = useCallback(async () => {
     try {
       const sc = await api.getScorecard(matchId);
+      syncRunId(sc.runId);
       setScorecard(sc);
       if (typeof sc.lastSeq === "number" && sc.lastSeq > lastSeqRef.current) {
         lastSeqRef.current = sc.lastSeq;
@@ -70,7 +90,7 @@ export default function MatchCentre({ matchId }) {
     } catch {
       // Keep last known scorecard on transient refresh failure.
     }
-  }, [matchId]);
+  }, [matchId, syncRunId]);
 
   const scheduleScorecardRefresh = useCallback(() => {
     if (refreshTimerRef.current !== null) return;
@@ -83,6 +103,9 @@ export default function MatchCentre({ matchId }) {
   const handleRealtimeEvent = useCallback(
     (msg) => {
       if (msg.type === "ball" && typeof msg.seq === "number") {
+        if (msg.runId) {
+          syncRunId(msg.runId);
+        }
         lastSeqRef.current = Math.max(lastSeqRef.current, msg.seq);
         setBalls((prev) => {
           if (prev.some((b) => b.seq === msg.seq)) return prev;
@@ -125,6 +148,9 @@ export default function MatchCentre({ matchId }) {
       }
 
       if (msg.type === "summary" && msg.runId && typeof msg.innings === "number") {
+        if (currentRunIdRef.current && msg.runId !== currentRunIdRef.current) {
+          return;
+        }
         setSummaries((prev) => {
           const exists = prev.some((s) => s.runId === msg.runId && s.innings === msg.innings);
           if (exists) return prev;
@@ -132,7 +158,7 @@ export default function MatchCentre({ matchId }) {
         });
       }
     },
-    [scheduleScorecardRefresh]
+    [scheduleScorecardRefresh, syncRunId]
   );
 
   const bootstrap = useCallback(async () => {
@@ -144,8 +170,9 @@ export default function MatchCentre({ matchId }) {
     }
 
     try {
-      // 1. Fetch scorecard snapshot first to anchor lastSeq.
+      // 1. Fetch scorecard snapshot first to anchor lastSeq and current runId.
       const sc = await api.getScorecard(matchId);
+      currentRunIdRef.current = sc.runId || null;
       setScorecard(sc);
       const anchorSeq = Number(sc.lastSeq) || 0;
       lastSeqRef.current = anchorSeq;
@@ -161,7 +188,8 @@ export default function MatchCentre({ matchId }) {
       const loadedBalls = Array.isArray(ballsRes?.balls) ? [...ballsRes.balls].reverse() : [];
       setBalls(loadedBalls.slice(0, 60));
       setLeaderboard(Array.isArray(lbRes?.entries) ? lbRes.entries : []);
-      setSummaries(Array.isArray(sumRes?.summaries) ? sumRes.summaries : []);
+      const rawSummaries = Array.isArray(sumRes?.summaries) ? sumRes.summaries : [];
+      setSummaries(sc.runId ? rawSummaries.filter((s) => s.runId === sc.runId) : rawSummaries);
       setLoading(false);
 
       // 3. Connect WebSocket starting strictly from lastSeq.
@@ -287,7 +315,11 @@ export default function MatchCentre({ matchId }) {
             <div className="grid gap-4 lg:grid-cols-12">
               <div className={`space-y-4 lg:col-span-7 ${activeTab === "live" ? "block" : "hidden lg:block"}`}>
                 <InningsSummaryPanel summaries={summaries} />
-                <BallFeedPanel balls={balls} commentaryMap={commentaryMap} />
+                <BallFeedPanel
+                  balls={balls}
+                  commentaryMap={commentaryMap}
+                  visible={isDesktop || activeTab === "live"}
+                />
               </div>
 
               <div className="space-y-4 lg:col-span-5">
@@ -298,7 +330,11 @@ export default function MatchCentre({ matchId }) {
                     latestBall={balls[0] || null}
                     user={user}
                   />
-                  <LeaderboardPanel entries={leaderboard} currentUserId={user?.id} />
+                  <LeaderboardPanel
+                    entries={leaderboard}
+                    currentUserId={user?.id}
+                    visible={isDesktop || activeTab === "predict"}
+                  />
                 </div>
 
                 <div className={activeTab === "ask" ? "block" : "hidden lg:block"}>

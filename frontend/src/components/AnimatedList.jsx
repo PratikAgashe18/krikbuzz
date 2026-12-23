@@ -370,6 +370,9 @@ const AnimatedList = ({
     }
 
     const resizeObserver = new ResizeObserver(() => {
+      if (!entered && viewport.clientHeight > 0) {
+        entered = true;
+      }
       place(true);
       updateFades();
       measure();

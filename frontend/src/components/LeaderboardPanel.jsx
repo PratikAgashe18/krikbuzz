@@ -5,9 +5,10 @@ import AnimatedList from "@/components/AnimatedList";
 
 /**
  * Live predictions leaderboard using React Bits AnimatedList. Never displays emails.
- * @param {{entries: import("@/lib/types").LeaderboardEntryDto[], currentUserId?: string|null}} props
+ * Only mounts AnimatedList while visible so items never get stuck hidden inside inactive mobile tabs.
+ * @param {{entries: import("@/lib/types").LeaderboardEntryDto[], currentUserId?: string|null, visible?: boolean}} props
  */
-export default function LeaderboardPanel({ entries, currentUserId = null }) {
+export default function LeaderboardPanel({ entries, currentUserId = null, visible = true }) {
   const items = (entries || []).map((entry) => ({
     id: entry.userId,
     entry
@@ -30,7 +31,7 @@ export default function LeaderboardPanel({ entries, currentUserId = null }) {
         <div className="rounded-xl border border-[var(--border)] bg-[#0b120f] px-4 py-8 text-center text-xs text-[var(--muted)]">
           No scored predictions yet. Be the first to call an over!
         </div>
-      ) : (
+      ) : visible ? (
         <AnimatedList
           items={items}
           width="100%"
@@ -82,7 +83,7 @@ export default function LeaderboardPanel({ entries, currentUserId = null }) {
             );
           }}
         />
-      )}
+      ) : null}
     </section>
   );
 }

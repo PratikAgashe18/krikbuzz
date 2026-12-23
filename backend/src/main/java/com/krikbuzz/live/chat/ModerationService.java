@@ -22,7 +22,7 @@ import java.util.concurrent.TimeoutException;
 @Service
 public class ModerationService {
 
-    public static final long DEFAULT_MODERATION_TIMEOUT_MS = 4000L;
+    public static final long DEFAULT_MODERATION_TIMEOUT_MS = 2000L;
 
     private static final Logger log = LoggerFactory.getLogger(ModerationService.class);
 

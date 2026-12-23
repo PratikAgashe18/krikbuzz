@@ -62,7 +62,7 @@ krikbuzz:
     api-key: ${LLM_API_KEY:}
     base-url: ${LLM_BASE_URL:}
     timeout-ms: ${LLM_TIMEOUT_MS:4000}
-    moderation-timeout-ms: ${MODERATION_TIMEOUT_MS:4000}
+    moderation-timeout-ms: ${MODERATION_TIMEOUT_MS:2000}
     rpm-limit: ${LLM_RPM_LIMIT:30}
     reserved-interactive: ${LLM_RESERVED_INTERACTIVE:10}
     daily-limit: ${LLM_DAILY_LIMIT:1000}
