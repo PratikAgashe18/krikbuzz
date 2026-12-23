@@ -90,6 +90,7 @@ class AiIntegrationTest {
     @Autowired private CommentaryService commentaryService;
     @Autowired private InningsSummaryService inningsSummaryService;
     @Autowired private RealtimeHub realtimeHub;
+    @Autowired private org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
 
     @MockitoBean
     private LlmClient llmClient;
@@ -297,6 +298,31 @@ class AiIntegrationTest {
                 .andExpect(jsonPath("$.summaries[0].source").value("TEMPLATE"));
 
         ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").get(2, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void presenceServiceCountsViewersAcrossMultipleAppInstances() {
+        var instance1 = new com.krikbuzz.live.realtime.MatchPresenceService(redisTemplate, "app-1");
+        var instance2 = new com.krikbuzz.live.realtime.MatchPresenceService(redisTemplate, "app-2");
+
+        String testMatch = "presence-test-" + UUID.randomUUID();
+        assertThat(instance1.hasActiveViewers(testMatch)).isFalse();
+        assertThat(instance2.totalConnectedViewers(testMatch)).isZero();
+
+        // Only instance2 has a connected viewer -> instance1 still sees active viewer!
+        instance2.updateLocalCount(testMatch, 2);
+        assertThat(instance1.hasActiveViewers(testMatch)).isTrue();
+        assertThat(instance1.totalConnectedViewers(testMatch)).isEqualTo(2);
+
+        // instance1 adds 1 viewer -> combined count across instances is 3
+        instance1.updateLocalCount(testMatch, 1);
+        assertThat(instance2.totalConnectedViewers(testMatch)).isEqualTo(3);
+
+        // Both disconnect -> 0 viewers across instances
+        instance2.updateLocalCount(testMatch, 0);
+        instance1.updateLocalCount(testMatch, 0);
+        assertThat(instance1.hasActiveViewers(testMatch)).isFalse();
+        assertThat(instance2.totalConnectedViewers(testMatch)).isZero();
     }
 
     private WebSocket openDemoWs(List<String> events, CountDownLatch latch, String marker) throws Exception {

@@ -38,6 +38,7 @@ public class RealtimeHub {
     private final MatchRepository matchRepository;
     private final BallRepository ballRepository;
     private final ObjectMapper objectMapper;
+    private final MatchPresenceService presenceService;
 
     private final Map<String, MatchRoom> rooms = new ConcurrentHashMap<>();
     private final ExecutorService sendExecutor = Executors.newVirtualThreadPerTaskExecutor();
@@ -49,10 +50,22 @@ public class RealtimeHub {
             BallRepository ballRepository,
             ObjectMapper objectMapper
     ) {
+        this(properties, matchRepository, ballRepository, objectMapper, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RealtimeHub(
+            RealtimeProperties properties,
+            MatchRepository matchRepository,
+            BallRepository ballRepository,
+            ObjectMapper objectMapper,
+            MatchPresenceService presenceService
+    ) {
         this.properties = properties;
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.objectMapper = objectMapper;
+        this.presenceService = presenceService;
     }
 
     public ClientSession register(String matchId, WebSocketSession rawSession, Long since) {
@@ -67,6 +80,7 @@ public class RealtimeHub {
                 () -> removeSession(matchId, rawSession.getId())
         );
 
+        int localCount;
         synchronized (room.roomLock) {
             if (!room.hasBaseline) {
                 long baseline = matchRepository.findById(matchId)
@@ -76,6 +90,10 @@ public class RealtimeHub {
                 room.hasBaseline = true;
             }
             room.sessions.put(client.id(), client);
+            localCount = room.sessions.size();
+        }
+        if (presenceService != null) {
+            presenceService.updateLocalCount(matchId, localCount);
         }
 
         if (since != null) {
@@ -268,12 +286,17 @@ public class RealtimeHub {
     }
 
     private void removeSession(String matchId, String sessionId) {
+        final int[] remaining = {0};
         rooms.computeIfPresent(matchId, (id, room) -> {
             synchronized (room.roomLock) {
                 room.sessions.remove(sessionId);
+                remaining[0] = room.sessions.size();
                 return room.sessions.isEmpty() ? null : room;
             }
         });
+        if (presenceService != null) {
+            presenceService.updateLocalCount(matchId, remaining[0]);
+        }
     }
 
     @PreDestroy

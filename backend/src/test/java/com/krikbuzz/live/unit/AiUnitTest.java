@@ -193,6 +193,30 @@ class AiUnitTest {
                 .doesNotContain("1 extras");
     }
 
+    @Test
+    void commentarySkipsLlmWhenNoViewersAreConnectedAcrossInstances() {
+        BallDto ball = new BallDto(
+                "ball", "demo", UUID.randomUUID(), 12, 1, 2, 1,
+                "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh",
+                6, 0, "NONE", false, true, Instant.now()
+        );
+        AiProperties aiProps = new AiProperties(false, 16, 8, 5, 60_000L);
+        LlmProperties llmProps = new LlmProperties("gemini", "gemini-3.5-flash-lite", "k", "", 1000, 1000, 10, 4, 1000, 200);
+        LlmClient llm = mock(LlmClient.class);
+        when(llm.isEnabled()).thenReturn(true);
+        com.krikbuzz.live.realtime.MatchPresenceService presence =
+                mock(com.krikbuzz.live.realtime.MatchPresenceService.class);
+        when(presence.hasActiveViewers("demo")).thenReturn(false);
+
+        CommentaryService service = new CommentaryService(
+                aiProps, llmProps, llm, mockJdbcUnset(), mock(MatchEventPublisher.class), presence);
+        String out = service.generateAndStore(ball);
+        assertThat(out).contains("SIX!").contains("Aarav Sharma");
+        assertThat(service.getStats().templateNoViewersCount()).isEqualTo(1);
+        assertThat(service.getStats().modelCount()).isZero();
+        verify(llm, never()).complete(anyString(), anyString(), any(), any());
+    }
+
     private MatchEntity createMatch(UUID runId) {
         try {
             var ctor = MatchEntity.class.getDeclaredConstructor();

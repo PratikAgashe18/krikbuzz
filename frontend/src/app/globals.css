@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #080d0b;
+  --surface: #0f1714;
+  --surface-elevated: #141f1b;
+  --border: #1e3129;
+  --border-strong: #2b473b;
+  --text: #eef5f1;
+  --muted: #93aba0;
+  --pitch: #10b981;
+  --pitch-strong: #34d399;
+  --four: #38bdf8;
+  --six: #a78bfa;
+  --wicket: #f87171;
+  --amber: #fbbf24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pitch-strong);
+  outline-offset: 2px;
+}
+
+/* Keep animations respectful of reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom subtle scrollbars for ball feed and chat */
+.kb-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.kb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kb-scroll::-webkit-scrollbar-thumb {
+  background: #23382f;
+  border-radius: 9999px;
+}
+.kb-scroll::-webkit-scrollbar-thumb:hover {
+  background: #2f4d40;
+}
+
+@keyframes kb-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.92); }
+}
+
+.kb-live-dot {
+  animation: kb-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes kb-slide-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.kb-feed-enter {
+  animation: kb-slide-in 180ms ease-out;
+}

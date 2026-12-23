@@ -19,7 +19,12 @@ public class LlmConfig {
 
     @Bean
     public LlmBudgetManager llmBudgetManager(LlmProperties properties) {
-        return new LlmBudgetManager(properties.rpmLimit(), properties.reservedInteractive());
+        return new LlmBudgetManager(
+                properties.rpmLimit(),
+                properties.reservedInteractive(),
+                properties.dailyLimit(),
+                properties.reservedDailyInteractive()
+        );
     }
 
     @Bean
@@ -37,14 +42,16 @@ public class LlmConfig {
 
         return switch (provider) {
             case "gemini" -> {
-                log.info("Configured GeminiLlmClient (model='{}', rpmLimit={}, reservedInteractive={})",
-                        properties.model(), properties.rpmLimit(), properties.reservedInteractive());
+                log.info("Configured GeminiLlmClient (model='{}', rpmLimit={}, reservedInteractive={}, dailyLimit={}, reservedDailyInteractive={})",
+                        properties.model(), properties.rpmLimit(), properties.reservedInteractive(),
+                        properties.dailyLimit(), properties.reservedDailyInteractive());
                 yield new GeminiLlmClient(httpClient, objectMapper, budgetManager,
                         properties.baseUrl(), properties.model(), properties.apiKey());
             }
             case "groq" -> {
-                log.info("Configured GroqLlmClient (model='{}', rpmLimit={}, reservedInteractive={})",
-                        properties.model(), properties.rpmLimit(), properties.reservedInteractive());
+                log.info("Configured GroqLlmClient (model='{}', rpmLimit={}, reservedInteractive={}, dailyLimit={}, reservedDailyInteractive={})",
+                        properties.model(), properties.rpmLimit(), properties.reservedInteractive(),
+                        properties.dailyLimit(), properties.reservedDailyInteractive());
                 yield new GroqLlmClient(httpClient, objectMapper, budgetManager,
                         properties.baseUrl(), properties.model(), properties.apiKey());
             }

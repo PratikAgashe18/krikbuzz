@@ -1,6 +1,9 @@
 spring:
   application:
     name: krikbuzz-live
+  web:
+    resources:
+      static-locations: file:/app/static/,classpath:/static/
   task:
     scheduling:
       pool:
@@ -62,6 +65,8 @@ krikbuzz:
     moderation-timeout-ms: ${MODERATION_TIMEOUT_MS:4000}
     rpm-limit: ${LLM_RPM_LIMIT:30}
     reserved-interactive: ${LLM_RESERVED_INTERACTIVE:10}
+    daily-limit: ${LLM_DAILY_LIMIT:1000}
+    reserved-daily-interactive: ${LLM_RESERVED_DAILY_INTERACTIVE:200}
   ai:
     async-enabled: ${AI_ASYNC_ENABLED:true}
     commentary-queue-capacity: ${AI_COMMENTARY_QUEUE_CAPACITY:128}

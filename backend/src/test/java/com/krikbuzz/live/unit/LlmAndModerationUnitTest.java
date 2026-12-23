@@ -193,4 +193,33 @@ class LlmAndModerationUnitTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void dailyBudgetReservesCapacityForInteractiveAndResetsAtUtcMidnight() {
+        java.util.concurrent.atomic.AtomicReference<java.time.Instant> now =
+                new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-23T23:59:00Z"));
+        java.time.Clock clock = new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public java.time.Instant instant() { return now.get(); }
+        };
+
+        // rpm=100, reservedRpm=0, daily=5, reservedDailyInteractive=2 -> bg max 3/day, interactive up to 5/day
+        LlmBudgetManager budget = new LlmBudgetManager(100, 0, 5, 2, clock);
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isFalse();
+        assertThat(budget.currentDailyUsage()).isEqualTo(3);
+
+        // Reserved 2 interactive calls still succeed
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isFalse();
+
+        // Advance past UTC midnight -> daily usage resets
+        now.set(java.time.Instant.parse("2026-12-24T00:00:05Z"));
+        assertThat(budget.currentDailyUsage()).isZero();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+    }
 }

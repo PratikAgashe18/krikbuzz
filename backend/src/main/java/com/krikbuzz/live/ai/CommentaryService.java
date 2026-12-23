@@ -3,6 +3,7 @@ package com.krikbuzz.live.ai;
 import com.krikbuzz.live.ai.AiDtos.CommentaryEvent;
 import com.krikbuzz.live.match.MatchDtos.BallDto;
 import com.krikbuzz.live.realtime.MatchEventPublisher;
+import com.krikbuzz.live.realtime.MatchPresenceService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -48,12 +49,14 @@ public class CommentaryService {
     private final LlmClient llmClient;
     private final JdbcTemplate jdbcTemplate;
     private final MatchEventPublisher eventPublisher;
+    private final MatchPresenceService presenceService;
 
     private final BlockingQueue<BallDto> queue;
     private final Semaphore overflowTemplateSlots = new Semaphore(4);
 
     private final AtomicLong modelCount = new AtomicLong(0);
     private final AtomicLong templateCount = new AtomicLong(0);
+    private final AtomicLong templateNoViewersCount = new AtomicLong(0);
     private final AtomicLong templateBudgetCount = new AtomicLong(0);
     private final AtomicLong templateVerifyCount = new AtomicLong(0);
     private final AtomicLong templateErrorCount = new AtomicLong(0);
@@ -65,6 +68,7 @@ public class CommentaryService {
     public record CommentaryStats(
             long modelCount,
             long templateCount,
+            long templateNoViewersCount,
             long templateBudgetCount,
             long templateVerifyCount,
             long templateErrorCount,
@@ -79,11 +83,24 @@ public class CommentaryService {
             JdbcTemplate jdbcTemplate,
             MatchEventPublisher eventPublisher
     ) {
+        this(aiProperties, llmProperties, llmClient, jdbcTemplate, eventPublisher, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CommentaryService(
+            AiProperties aiProperties,
+            LlmProperties llmProperties,
+            LlmClient llmClient,
+            JdbcTemplate jdbcTemplate,
+            MatchEventPublisher eventPublisher,
+            MatchPresenceService presenceService
+    ) {
         this.aiProperties = aiProperties;
         this.llmProperties = llmProperties;
         this.llmClient = llmClient;
         this.jdbcTemplate = jdbcTemplate;
         this.eventPublisher = eventPublisher;
+        this.presenceService = presenceService;
         this.queue = new ArrayBlockingQueue<>(aiProperties.commentaryQueueCapacity());
     }
 
@@ -184,6 +201,9 @@ public class CommentaryService {
 
         if (!llmClient.isEnabled()) {
             text = buildTemplate(ball);
+        } else if (presenceService != null && !presenceService.hasActiveViewers(ball.matchId())) {
+            templateNoViewersCount.incrementAndGet();
+            text = buildTemplate(ball);
         } else if (System.currentTimeMillis() < providerCooldownUntilMs) {
             templateBudgetCount.incrementAndGet();
             text = buildTemplate(ball);
@@ -252,9 +272,9 @@ public class CommentaryService {
             }
             CommentaryEvent event = CommentaryEvent.of(ball.matchId(), ball.seq(), text);
             eventPublisher.publishAfterCommit(ball.matchId(), event);
-            log.info("Commentary generated match={} seq={} source={} latencyMs={} totals[model={},template={},budget={},verify={},error={}]",
+            log.info("Commentary generated match={} seq={} source={} latencyMs={} totals[model={},template={},noViewers={},budget={},verify={},error={}]",
                     ball.matchId(), ball.seq(), source, latencyMs,
-                    modelCount.get(), templateCount.get(),
+                    modelCount.get(), templateCount.get(), templateNoViewersCount.get(),
                     templateBudgetCount.get(), templateVerifyCount.get(), templateErrorCount.get());
         }
     }
@@ -263,6 +283,7 @@ public class CommentaryService {
         return new CommentaryStats(
                 modelCount.get(),
                 templateCount.get(),
+                templateNoViewersCount.get(),
                 templateBudgetCount.get(),
                 templateVerifyCount.get(),
                 templateErrorCount.get(),
