@@ -22,7 +22,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "krikbuzz.jwt.secret=test-only-jwt-signing-key-that-exceeds-32-bytes",
         "krikbuzz.admin.email=",
         "krikbuzz.admin.password=",
-        "krikbuzz.simulator.enabled=false"
+        "krikbuzz.simulator.enabled=false",
+        "krikbuzz.realtime.redis-listener-enabled=false",
+        "krikbuzz.predictions.recovery-enabled=false",
+        "krikbuzz.ai.async-enabled=false"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)

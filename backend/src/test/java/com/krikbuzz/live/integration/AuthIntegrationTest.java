@@ -47,7 +47,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "krikbuzz.admin.email=admin@krikbuzz.test",
         "krikbuzz.admin.password=AdminPass123!",
         "krikbuzz.admin.name=Test Admin",
-        "krikbuzz.simulator.enabled=false"
+        "krikbuzz.simulator.enabled=false",
+        "krikbuzz.realtime.redis-listener-enabled=false",
+        "krikbuzz.predictions.recovery-enabled=false",
+        "krikbuzz.ai.async-enabled=false"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
