@@ -82,7 +82,7 @@ class AiUnitTest {
         );
 
         AiProperties aiProps = new AiProperties(false, 16, 8, 5, 60_000L);
-        LlmProperties llmProps = new LlmProperties("gemini", "gemini-3.5-flash-lite", "k", "", 1000, 1000, 10, 4);
+        LlmProperties llmProps = new LlmProperties("gemini", "gemini-3.5-flash-lite", "k", "", 1000, 1000, 10, 4, 1000, 200);
 
         // 1. Invented number -> template fallback
         LlmClient inventedLlm = mock(LlmClient.class);

@@ -15,20 +15,6 @@ public record LlmProperties(
         int dailyLimit,
         int reservedDailyInteractive
 ) {
-    public LlmProperties(
-            String provider,
-            String model,
-            String apiKey,
-            String baseUrl,
-            long timeoutMs,
-            long moderationTimeoutMs,
-            int rpmLimit,
-            int reservedInteractive
-    ) {
-        this(provider, model, apiKey, baseUrl, timeoutMs, moderationTimeoutMs,
-                rpmLimit, reservedInteractive, 1000, 200);
-    }
-
     public LlmProperties {
         if (provider == null || provider.isBlank()) {
             provider = "none";

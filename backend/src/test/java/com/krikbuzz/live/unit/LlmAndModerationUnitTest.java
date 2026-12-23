@@ -68,7 +68,7 @@ class LlmAndModerationUnitTest {
 
     @Test
     void moderationUsesLlmAndFallsBackOnTimeoutOrError() {
-        LlmProperties props = new LlmProperties("gemini", "gemini-3.5-flash-lite", "fake-key", "", 250, 250, 30, 10);
+        LlmProperties props = new LlmProperties("gemini", "gemini-3.5-flash-lite", "fake-key", "", 250, 250, 30, 10, 1000, 200);
 
         // LLM returns BLOCK
         LlmClient blocker = mock(LlmClient.class);
