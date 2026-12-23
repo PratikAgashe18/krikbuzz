@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, Mic, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 
 const MAX_Q_LEN = 300;
@@ -20,7 +20,30 @@ export default function AskMatchPanel({ matchId, user }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function submitQuestion(qText) {
+  const [canListen, setCanListen] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  useEffect(() => {
+    setCanListen(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
+  }, []);
+
+  function askByVoice() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new Recognition();
+    recognition.lang = "en-IN";
+    recognition.onresult = (event) => {
+      const heard = event.results[0][0].transcript.slice(0, MAX_Q_LEN);
+      setQuestion(heard);
+      submitQuestion(heard, true);
+    };
+    recognition.onerror = () => setError("Could not hear you. Check microphone access or type instead.");
+    recognition.onend = () => setListening(false);
+    setError("");
+    setListening(true);
+    recognition.start();
+  }
+
+  async function submitQuestion(qText, speakAnswer = false) {
     const trimmed = qText.trim();
     if (!trimmed) return;
     setError("");
@@ -30,6 +53,9 @@ export default function AskMatchPanel({ matchId, user }) {
       setLastAsked(trimmed);
       setAnswer(res?.answer || "No answer returned.");
       setQuestion("");
+      if (speakAnswer && res?.answer && window.speechSynthesis) {
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(res.answer));
+      }
     } catch (err) {
       if (err?.status === 429) {
         setError("Rate limit reached — please wait a moment before asking again.");
@@ -98,6 +124,17 @@ export default function AskMatchPanel({ matchId, user }) {
               placeholder="e.g. How many sixes so far?"
               className="min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[#0b120f] px-3 py-2 text-xs text-white placeholder:text-[#5d776c] focus:border-violet-400"
             />
+            {canListen && (
+              <button
+                type="button"
+                onClick={askByVoice}
+                disabled={loading || listening}
+                aria-label={listening ? "Listening" : "Ask by voice"}
+                className="shrink-0 rounded-xl border border-[var(--border-strong)] px-3 py-2 text-white disabled:opacity-50"
+              >
+                <Mic className={`h-4 w-4 ${listening ? "animate-pulse text-rose-400" : ""}`} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="submit"
               disabled={loading || !question.trim()}

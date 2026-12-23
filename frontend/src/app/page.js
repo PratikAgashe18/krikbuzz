@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Activity, ArrowRight, RefreshCw, Sparkles, Trophy } from "lucide-react";
+import { Activity, ArrowRight, RefreshCw } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
+import RealMatches from "@/components/RealMatches";
 import SpotlightCard from "@/components/SpotlightCard";
 import { api } from "@/lib/api";
 
@@ -189,29 +190,7 @@ export default function MatchesPage() {
           </div>
         )}
 
-        <section className="mt-8 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <Sparkles className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-            <h3 className="mt-2 text-sm font-semibold text-white">Verified AI Answers</h3>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Ask about scores, top scorers, or last over — every number is computed from stored balls.
-            </p>
-          </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            <h3 className="mt-2 text-sm font-semibold text-white">Next-Over Predictions</h3>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Pick 0–5, 6–10, or 11+ runs before the over starts and earn live leaderboard points.
-            </p>
-          </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <Activity className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            <h3 className="mt-2 text-sm font-semibold text-white">Zero-Gap Replay</h3>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Automatic WebSocket reconnect with exponential backoff replays every missed delivery.
-            </p>
-          </div>
-        </section>
+        <RealMatches />
       </main>
     </div>
   );

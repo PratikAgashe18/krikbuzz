@@ -20,6 +20,14 @@ You can also register your own account anytime at `/signup`. Admin seeding is co
 
 ---
 
+## Bonus: voice Ask and offline scorecard
+
+The mic button in Ask the Match uses the browser speech API and is hidden where unsupported. After one online visit, the demo scorecard opens offline with the last saved score (`sw.js`).
+
+## Bonus: real match scores
+
+`GET /api/external/matches` shows current matches from CricketData.org on the home page. Set `CRICKET_API_KEY` on the server. Responses are cached for 20 minutes (free plan: 100 calls a day), so these scores are delayed and separate from the demo match.
+
 ## Feature Status
 
 | Feature | Status | Notes |
@@ -158,6 +166,7 @@ Full diagrams, Flyway schema, and trade-offs live in [ARCHITECTURE.md](ARCHITECT
 | Tool | What It Generated | What Was Checked / Changed |
 |---|---|---|
 | Antigravity AI coding assistant (Gemini) | Backend Spring Boot packages (`auth`, `match`, `simulator`, `realtime`, `prediction`, `chat`, `ai`, `common`), Flyway `V1`–`V9` migrations, JUnit 5/Testcontainers tests, Next.js JS-only frontend (`frontend/`), React Bits `JS-TW` wiring, `Dockerfile`, `docker-compose.yml`, `scripts/contract-test.mjs`, `scripts/load-test.mjs`, `README.md`, `ARCHITECTURE.md` | Enforced live verification before passing phases; rejected fallback results as LLM passes; required fixing `Set.of` duplicate-element bug, Spring Boot `LlmProperties` record binding crash, 1/5 bowler overs cap, singular/plural grammar, `AnimatedList` hidden-tab mounting, `loadAuth` event recursion, `MODERATION_TIMEOUT_MS=2000` default, and clearing stale innings summaries on `runId` change. Audited tracked files and rotated/removed the key that appeared transiently in `aedc322`. |
+| Claude (Anthropic) | Code review, login-loop fix suggestion, real-match scores feature (`external/`, `RealMatches.jsx`), voice Ask and offline scorecard, link colour fix | Backend tests (63/63) and frontend build run through Antigravity. Voice Ask and offline reload not yet tested on a real device. |
 | Gemini API (`gemini-3.5-flash-lite`) | Live chat moderation verdicts (EN/HI/Hinglish), per-ball commentary (presence-gated), Ask query classification/phrasing, and innings summary wording | Every number and player name checked by Java `FactVerifier`; verified live `20/20` moderation verdicts (`task-712`) and live error logging exposing Free Tier `500` RPD `HTTP 429`. |
 
 ---

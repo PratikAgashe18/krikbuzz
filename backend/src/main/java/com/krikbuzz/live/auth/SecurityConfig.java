@@ -44,6 +44,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET,
                                 "/api/health",
+                                "/api/external/matches",
                                 "/api/matches",
                                 "/api/matches/{id}/balls",
                                 "/api/matches/{id}/scorecard",
