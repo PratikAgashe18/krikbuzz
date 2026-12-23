@@ -73,6 +73,182 @@ class AiUnitTest {
     }
 
     @Test
+    void factVerifierRejectsInventedWordNumbersOrdinalsAndMilestonePlurals() {
+        Set<String> nums = Set.of("1", "2", "4", "1.4", "0");
+        Set<String> allowed = Set.of("Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh");
+        Set<String> required = Set.of("Aarav Sharma");
+
+        // Invented word-numbers (cardinals, compounds, cricket scoring terms)
+        assertThat(FactVerifier.verify("Aarav Sharma hits twenty off Omkar Pawar!", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma reaches thirty-five runs.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma moves to forty two.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma brings up one hundred!", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma celebrates a half-century.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma raises his century.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma smashes a dozen runs.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma faces a hat-trick ball.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Omkar Pawar is on a fifer as Aarav Sharma defends.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma launches it for six!", nums, allowed, required)).isFalse();
+
+        // Word ordinals not allowed or referring to unverified claims
+        assertThat(FactVerifier.verify("Aarav Sharma watches the third ball.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma faces the second innings.", Set.of("1", "0"), allowed, required)).isFalse();
+
+        // Digit ordinals ("4th", "1st", "3rd") and attached suffixes ("100s", "50s", "5fer", "140kph", "2x")
+        assertThat(FactVerifier.verify("Aarav Sharma gets his 4th boundary.", Set.of("1", "2", "0"), allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma watches the 3rd ball.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma scores 100s for fun.", nums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma collects 50s easily.", nums, allowed, required)).isFalse();
+        // Even if team runs literally equals 100 or 50, milestone plurals "100s"/"50s" must still fail!
+        assertThat(FactVerifier.verify(
+                "Aarav Sharma hits 100s regularly.", Set.of("100", "50", "1"), allowed, required)).isFalse();
+        assertThat(FactVerifier.verify(
+                "Aarav Sharma hits 50s regularly.", Set.of("100", "50", "1"), allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Omkar Pawar takes a 5fer against Aarav Sharma.", Set.of("5", "1"), allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma faces a 140kph thunderbolt.", Set.of("140", "1"), allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma hits 2x boundaries.", Set.of("2", "1"), allowed, required)).isFalse();
+
+        // Orphan ordinal ("his 4th!") and wrong ordinal noun when structured ball facts are present
+        BallDto wideBall = new BallDto(
+                "ball", "demo", UUID.randomUUID(), 20, 1, 2, 4,
+                "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh",
+                0, 1, "WIDE", false, true, Instant.now()
+        );
+        var wideFacts = MatchStatsQueryService.ballFacts(wideBall);
+        var wideNums = MatchStatsQueryService.ballAllowedNumbers(wideBall);
+        assertThat(FactVerifier.verify("Aarav Sharma celebrates his 4th!", wideFacts, wideNums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma falls for the 4th wicket!", wideFacts, wideNums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma watches his 4th time wide.", wideFacts, wideNums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma hits 4s off Omkar Pawar.", wideFacts, wideNums, allowed, required)).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma watches the fourth ball of over 2.", wideFacts, wideNums, allowed, required)).isTrue();
+    }
+
+    @Test
+    void factVerifierRejectsCorrectNumbersUsedInTheWrongPlace() {
+        Set<String> players = Set.of("Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", "Mumbai Mavericks");
+
+        // 1. Single ball: innings=1, over=2, ballInOver=4, runsBat=0, extras=1, extraType=WIDE, total=1
+        BallDto wideBall = new BallDto(
+                "ball", "demo", UUID.randomUUID(), 21, 1, 2, 4,
+                "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh",
+                0, 1, "WIDE", false, false, Instant.now()
+        );
+        var bFacts = MatchStatsQueryService.ballFacts(wideBall);
+        var bNums = MatchStatsQueryService.ballAllowedNumbers(wideBall);
+        assertThat(FactVerifier.verify("Aarav Sharma hammers Omkar Pawar for 4 runs in over 2.4.", bFacts, bNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma hammers Omkar Pawar for four runs in over 2.4.", bFacts, bNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma takes 2 runs off Omkar Pawar.", bFacts, bNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma loses 1 wicket to Omkar Pawar.", bFacts, bNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma watches ball 2 of over 4 from Omkar Pawar.", bFacts, bNums, players, Set.of("Aarav Sharma"))).isFalse();
+
+        // 2. SCORE (159/6 in 16.3 overs, innings 1)
+        var scoreFacts = java.util.Map.<String, Object>of(
+                "team", "Mumbai Mavericks", "runs", 159, "wickets", 6, "overs", "16.3", "innings", 1);
+        var scoreNums = Set.of("159", "6", "16.3", "1");
+        assertThat(FactVerifier.verify("Mumbai Mavericks are 6/159 in 16.3 overs.", scoreFacts, scoreNums, Set.of("Mumbai Mavericks"), Set.of())).isFalse();
+        assertThat(FactVerifier.verify("Mumbai Mavericks have lost 159 wickets in 6 overs.", scoreFacts, scoreNums, Set.of("Mumbai Mavericks"), Set.of())).isFalse();
+        assertThat(FactVerifier.verify("Mumbai Mavericks stand at 159/6 after 16.3 overs in innings 1.", scoreFacts, scoreNums, Set.of("Mumbai Mavericks"), Set.of())).isTrue();
+
+        // 3. TOP_SCORER / BATTER_RUNS (11 runs off 3 balls, 1 four, 1 six, innings 1)
+        var batFacts = java.util.Map.<String, Object>of(
+                "player", "Aarav Sharma", "runs", 11, "ballsFaced", 3, "fours", 1, "sixes", 1, "innings", 1);
+        var batNums = Set.of("11", "3", "1");
+        assertThat(FactVerifier.verify("Aarav Sharma scored 3 runs off 11 balls (1 four, 1 six).", batFacts, batNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma scored three runs off eleven balls.", batFacts, batNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma hit 11 fours off 3 balls.", batFacts, batNums, players, Set.of("Aarav Sharma"))).isFalse();
+        assertThat(FactVerifier.verify("Aarav Sharma leads innings 1 with 11 runs from 3 balls (1 four, 1 six).", batFacts, batNums, players, Set.of("Aarav Sharma"))).isTrue();
+
+        // 4. BOWLER_FIGURES (2/29 in 3.0 overs, economy 9.67)
+        var bowlFacts = java.util.Map.<String, Object>of(
+                "bowler", "Omkar Pawar", "wickets", 2, "runsConceded", 29, "overs", "3.0", "economy", "9.67");
+        var bowlNums = Set.of("2", "29", "3.0", "9.67");
+        assertThat(FactVerifier.verify("Omkar Pawar has figures of 29/2 in 3.0 overs (economy 9.67).", bowlFacts, bowlNums, players, Set.of("Omkar Pawar"))).isFalse();
+        assertThat(FactVerifier.verify("Omkar Pawar has figures of 2/29 in 3.0 overs (economy 3.0).", bowlFacts, bowlNums, players, Set.of("Omkar Pawar"))).isFalse();
+        assertThat(FactVerifier.verify("Omkar Pawar took 2/29 in 3.0 overs at an economy of 9.67.", bowlFacts, bowlNums, players, Set.of("Omkar Pawar"))).isTrue();
+
+        // 5. EXTRAS (total=11, wides=3, noBalls=1, byes=0, legByes=7)
+        var extFacts = java.util.Map.<String, Object>of("total", 11, "wides", 3, "noBalls", 1, "byes", 0, "legByes", 7);
+        var extNums = Set.of("11", "3", "1", "0", "7");
+        assertThat(FactVerifier.verify("Extras total 11 (wides: 7, no-balls: 0, byes: 3, leg-byes: 1).", extFacts, extNums, Set.of(), Set.of())).isFalse();
+        assertThat(FactVerifier.verify("There have been 11 extras: 3 wides, 1 no-ball, 0 byes, and 7 leg-byes.", extFacts, extNums, Set.of(), Set.of())).isTrue();
+
+        // 6. TARGET (target=180, requiredRuns=12)
+        var tgtFacts = java.util.Map.<String, Object>of("target", 180, "requiredRuns", 12, "team", "Mumbai Mavericks");
+        var tgtNums = Set.of("180", "12");
+        assertThat(FactVerifier.verify("Mumbai Mavericks need 180 more runs to reach the target of 12.", tgtFacts, tgtNums, players, Set.of())).isFalse();
+        assertThat(FactVerifier.verify("Mumbai Mavericks need 12 more runs to reach the target of 180.", tgtFacts, tgtNums, players, Set.of())).isTrue();
+
+        // 7. LAST_OVER (over=5, runs=14, wickets=1)
+        var overFacts = java.util.Map.<String, Object>of("over", 5, "bowler", "Omkar Pawar", "runs", 14, "wickets", 1);
+        var overNums = Set.of("5", "14", "1");
+        assertThat(FactVerifier.verify("In over 14, Omkar Pawar conceded 5 runs and took 1 wicket.", overFacts, overNums, players, Set.of("Omkar Pawar"))).isFalse();
+        assertThat(FactVerifier.verify("In over 5, Omkar Pawar conceded 14 runs and took 1 wicket.", overFacts, overNums, players, Set.of("Omkar Pawar"))).isTrue();
+    }
+
+    @Test
+    void factVerifierAcceptsAllGeneratedTemplatesAndValidNaturalCommentary() {
+        UUID runId = UUID.randomUUID();
+        MatchEntity match = createMatch(runId);
+        List<BallEntity> balls = List.of(
+                ball(runId, 1, 1, 1, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 4, 0, ExtraType.NONE, false, true),
+                ball(runId, 2, 1, 2, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 0, 1, ExtraType.WIDE, false, false),
+                ball(runId, 3, 1, 3, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 6, 0, ExtraType.NONE, false, true),
+                ball(runId, 4, 1, 4, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 1, 0, ExtraType.NONE, false, true),
+                ball(runId, 5, 1, 5, "Rohan Deshmukh", "Omkar Pawar", "Aarav Sharma", 2, 0, ExtraType.NONE, true, true)
+        );
+
+        for (QueryType qt : QueryType.values()) {
+            String player = (qt == QueryType.BATTER_RUNS) ? "Aarav Sharma"
+                    : (qt == QueryType.BOWLER_FIGURES) ? "Omkar Pawar" : null;
+            QueryResult qr = MatchStatsQueryService.execute(qt, player, match, balls);
+            if (qt == QueryType.UNSUPPORTED) continue;
+            assertThat(FactVerifier.verify(
+                    qr.templateAnswer(), qr.facts(), qr.allowedNumbers(), qr.allowedNames(), qr.requiredNames()))
+                    .as("Template for %s should pass FactVerifier: %s", qt, qr.templateAnswer())
+                    .isTrue();
+        }
+
+        InningsStatsResult summary = MatchStatsQueryService.computeInningsSummaryStats(match, 1, balls);
+        for (String h : summary.templateHighlights()) {
+            assertThat(FactVerifier.verify(
+                    h, summary.verifierFacts(), summary.allowedNumbers(), summary.allowedNames(), Set.of()))
+                    .as("Summary highlight should pass FactVerifier: %s", h)
+                    .isTrue();
+        }
+        // Swapped bowling figures & swapped batter runs/balls in summary highlights must fail
+        assertThat(FactVerifier.verify(
+                "Best bowling: Omkar Pawar took 13/1 in 0.4 overs (1 extra conceded).",
+                summary.verifierFacts(), summary.allowedNumbers(), summary.allowedNames(), Set.of()))
+                .isFalse();
+        assertThat(FactVerifier.verify(
+                "Top scorer: Aarav Sharma made 3 off 11 balls (1 four, 1 six).",
+                summary.verifierFacts(), summary.allowedNumbers(), summary.allowedNames(), Set.of()))
+                .isFalse();
+
+        // Valid natural commentary using pronoun "one" in innings 2 (where "1" is not in allowedNumbers)
+        BallDto inn2Ball = new BallDto(
+                "ball", "demo", runId, 30, 2, 4, 3,
+                "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh",
+                4, 0, "NONE", false, true, Instant.now()
+        );
+        var cFacts = MatchStatsQueryService.ballFacts(inn2Ball);
+        var cNums = MatchStatsQueryService.ballAllowedNumbers(inn2Ball);
+        Set<String> cNames = Set.of("Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh");
+        assertThat(FactVerifier.verify(
+                "Aarav Sharma crunches this one off Omkar Pawar for 4 runs in over 4.3!",
+                cFacts, cNums, cNames, Set.of("Aarav Sharma")))
+                .isTrue();
+        assertThat(FactVerifier.verify(
+                "Aarav Sharma drives another one past fielders for four!",
+                cFacts, cNums, cNames, Set.of("Aarav Sharma")))
+                .isTrue();
+        assertThat(FactVerifier.verify(
+                "Aarav Sharma watches ball 3 of over 4 go for 4 runs.",
+                cFacts, cNums, cNames, Set.of("Aarav Sharma")))
+                .isTrue();
+    }
+
+    @Test
     void commentaryFallsBackToTemplateOnInventedNumberWrongPlayerTimeoutAndQuota() {
         UUID runId = UUID.randomUUID();
         BallDto ball = new BallDto(

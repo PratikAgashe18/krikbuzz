@@ -156,7 +156,7 @@ public class AskMatchService {
                 );
                 String candidate = CommentaryService.sanitizeLine(raw);
                 if (candidate != null && FactVerifier.verify(
-                        candidate, result.allowedNumbers(), result.allowedNames(), result.requiredNames())) {
+                        candidate, result.facts(), result.allowedNumbers(), result.allowedNames(), result.requiredNames())) {
                     answer = candidate;
                     answerSource = "LLM";
                 } else {

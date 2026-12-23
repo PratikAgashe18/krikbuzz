@@ -295,7 +295,7 @@ public class InningsSummaryService {
             for (String item : parsed) {
                 String line = CommentaryService.sanitizeLine(item);
                 if (line == null || !FactVerifier.verify(
-                        line, stats.allowedNumbers(), stats.allowedNames(), Set.of())) {
+                        line, stats.verifierFacts(), stats.allowedNumbers(), stats.allowedNames(), Set.of())) {
                     return null;
                 }
                 verified.add(line);

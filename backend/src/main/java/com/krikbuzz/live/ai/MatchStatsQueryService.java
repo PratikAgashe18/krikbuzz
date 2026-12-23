@@ -58,8 +58,22 @@ public final class MatchStatsQueryService {
             List<String> templateHighlights,
             Map<String, Object> facts,
             Set<String> allowedNumbers,
-            Set<String> allowedNames
+            Set<String> allowedNames,
+            Map<String, Object> verifierFacts
     ) {
+        public InningsStatsResult(
+                int innings,
+                String battingTeam,
+                int runs,
+                int wickets,
+                String oversDisplay,
+                List<String> templateHighlights,
+                Map<String, Object> facts,
+                Set<String> allowedNumbers,
+                Set<String> allowedNames
+        ) {
+            this(innings, battingTeam, runs, wickets, oversDisplay, templateHighlights, facts, allowedNumbers, allowedNames, facts);
+        }
     }
 
     private MatchStatsQueryService() {
@@ -336,8 +350,22 @@ public final class MatchStatsQueryService {
                 "innings", innings, "battingTeam", battingTeam, "runs", runs, "wickets", wickets,
                 "overs", oversDisplay, "runRate", rr, "extras", extras, "highlights", highlights
         );
+        Map<String, Object> verifierFacts = new LinkedHashMap<>(facts);
+        if (topBat != null) {
+            int[] v = topBat.getValue();
+            verifierFacts.put("topBatterRuns", v[0]);
+            verifierFacts.put("topBatterBalls", v[1]);
+            verifierFacts.put("topBatterFours", v[2]);
+            verifierFacts.put("topBatterSixes", v[3]);
+        }
+        if (topBowl != null) {
+            int[] v = topBowl.getValue();
+            verifierFacts.put("topBowlerWickets", v[2]);
+            verifierFacts.put("topBowlerRunsConceded", v[1]);
+            verifierFacts.put("topBowlerOvers", ScorecardCalculator.formatOvers(v[0]));
+        }
         return new InningsStatsResult(innings, battingTeam, runs, wickets, oversDisplay, highlights,
-                facts, allowedNumbers, allowedNames);
+                facts, allowedNumbers, allowedNames, Map.copyOf(verifierFacts));
     }
 
     public static Set<String> ballAllowedNumbers(BallDto b) {
@@ -351,6 +379,23 @@ public final class MatchStatsQueryService {
                 String.valueOf(b.extras()),
                 String.valueOf(total)
         );
+    }
+
+    public static Map<String, Object> ballFacts(BallDto b) {
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("innings", b.innings());
+        facts.put("over", b.over());
+        facts.put("ballInOver", b.ballInOver());
+        facts.put("overBall", b.over() + "." + b.ballInOver());
+        facts.put("runsBat", b.runsBat());
+        facts.put("extras", b.extras());
+        facts.put("extraType", b.extraType() == null ? "NONE" : b.extraType());
+        facts.put("total", b.runsBat() + b.extras());
+        facts.put("wicket", b.wicket());
+        facts.put("batter", b.batter());
+        facts.put("bowler", b.bowler());
+        facts.put("nonStriker", b.nonStriker());
+        return Map.copyOf(facts);
     }
 
     private static String plural(long count, String singular, String plural) {

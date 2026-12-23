@@ -221,7 +221,9 @@ public class CommentaryService {
                 Set<String> allowedNames = Set.of(ball.batter(), ball.bowler(), ball.nonStriker());
                 Set<String> requiredNames = Set.of(ball.batter());
 
-                if (candidate != null && FactVerifier.verify(candidate, allowedNums, allowedNames, requiredNames)) {
+                if (candidate != null && FactVerifier.verify(
+                        candidate, MatchStatsQueryService.ballFacts(ball),
+                        allowedNums, allowedNames, requiredNames)) {
                     text = candidate;
                     source = "LLM";
                 } else {
