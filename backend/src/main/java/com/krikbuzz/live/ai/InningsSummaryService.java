@@ -7,6 +7,7 @@ import com.krikbuzz.live.match.BallRepository;
 import com.krikbuzz.live.match.MatchEntity;
 import com.krikbuzz.live.match.MatchRepository;
 import com.krikbuzz.live.realtime.MatchEventPublisher;
+import com.krikbuzz.live.realtime.MatchPresenceService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -61,6 +62,8 @@ public class InningsSummaryService {
     private final JdbcTemplate jdbcTemplate;
     private final MatchEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
+    private final MatchPresenceService presenceService;
+    private final LlmBudgetManager budgetManager;
 
     private final BlockingQueue<SummaryTask> queue;
     private volatile boolean running = false;
@@ -76,6 +79,23 @@ public class InningsSummaryService {
             MatchEventPublisher eventPublisher,
             ObjectMapper objectMapper
     ) {
+        this(aiProperties, llmProperties, llmClient, matchRepository, ballRepository,
+                jdbcTemplate, eventPublisher, objectMapper, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public InningsSummaryService(
+            AiProperties aiProperties,
+            LlmProperties llmProperties,
+            LlmClient llmClient,
+            MatchRepository matchRepository,
+            BallRepository ballRepository,
+            JdbcTemplate jdbcTemplate,
+            MatchEventPublisher eventPublisher,
+            ObjectMapper objectMapper,
+            MatchPresenceService presenceService,
+            LlmBudgetManager budgetManager
+    ) {
         this.aiProperties = aiProperties;
         this.llmProperties = llmProperties;
         this.llmClient = llmClient;
@@ -84,6 +104,8 @@ public class InningsSummaryService {
         this.jdbcTemplate = jdbcTemplate;
         this.eventPublisher = eventPublisher;
         this.objectMapper = objectMapper;
+        this.presenceService = presenceService;
+        this.budgetManager = budgetManager;
         this.queue = new ArrayBlockingQueue<>(aiProperties.summaryQueueCapacity());
     }
 
@@ -172,7 +194,10 @@ public class InningsSummaryService {
         List<String> highlights = stats.templateHighlights();
         String source = "TEMPLATE";
 
-        if (llmClient.isEnabled()) {
+        boolean hasViewers = presenceService == null || presenceService.hasActiveViewers(matchId);
+        boolean inCooldown = budgetManager != null && budgetManager.isInCooldown();
+
+        if (llmClient.isEnabled() && hasViewers && !inCooldown) {
             try {
                 String factsJson = objectMapper.writeValueAsString(stats.facts());
                 String raw = llmClient.complete(
@@ -190,9 +215,18 @@ public class InningsSummaryService {
                             matchId, innings);
                 }
             } catch (Exception ex) {
+                if (budgetManager != null && ex.getMessage() != null && ex.getMessage().contains("HTTP 429")) {
+                    boolean daily = ex.getMessage().contains("PerDay");
+                    budgetManager.recordRateLimitCooldown(daily);
+                    log.warn("Innings summary pausing background LLM calls for {}s after HTTP 429 (daily={}) match={} innings={}",
+                            daily ? 300L : 60L, daily, matchId, innings);
+                }
                 log.info("Innings summary LLM fallback match={} innings={} reason={}",
                         matchId, innings, ex.getMessage());
             }
+        } else if (llmClient.isEnabled()) {
+            log.info("Innings summary using template (hasViewers={}, inCooldown={}) match={} innings={}",
+                    hasViewers, inCooldown, matchId, innings);
         }
 
         String highlightsJson = objectMapper.writeValueAsString(highlights);

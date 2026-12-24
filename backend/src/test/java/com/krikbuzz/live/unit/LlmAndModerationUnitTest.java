@@ -195,7 +195,8 @@ class LlmAndModerationUnitTest {
     }
 
     @Test
-    void dailyBudgetReservesCapacityForInteractiveAndResetsAtUtcMidnight() {
+    void dailyBudgetReservesCapacityForInteractiveAndResetsAtLosAngelesMidnight() {
+        // Dec 2026 is PST (UTC-8): midnight America/Los_Angeles on Dec 24 is 2026-12-24T08:00:00Z.
         java.util.concurrent.atomic.AtomicReference<java.time.Instant> now =
                 new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-23T23:59:00Z"));
         java.time.Clock clock = new java.time.Clock() {
@@ -217,9 +218,51 @@ class LlmAndModerationUnitTest {
         assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isTrue();
         assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isFalse();
 
-        // Advance past UTC midnight -> daily usage resets
+        // Advance past UTC midnight (still 16:00 PST on Dec 23) -> MUST NOT reset!
         now.set(java.time.Instant.parse("2026-12-24T00:00:05Z"));
+        assertThat(budget.currentDailyUsage()).isEqualTo(5);
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isFalse();
+
+        // Advance past America/Los_Angeles midnight (2026-12-24T08:00:05Z = 00:00:05 PST) -> resets!
+        now.set(java.time.Instant.parse("2026-12-24T08:00:05Z"));
         assertThat(budget.currentDailyUsage()).isZero();
         assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void dailyBudgetUsesRedisAndFallsBackLocallyWhenRedisIsDown() {
+        java.util.concurrent.atomic.AtomicReference<java.time.Instant> now =
+                new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-24T10:00:00Z"));
+        Clock clock = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zone) { return this; }
+            @Override public Instant instant() { return now.get(); }
+        };
+
+        var redis = mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        var valueOps = mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(redis.execute(any(org.springframework.data.redis.core.script.RedisScript.class),
+                org.mockito.ArgumentMatchers.anyList(), any(), any()))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("Redis down"));
+        when(valueOps.get(anyString()))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("Redis down"));
+
+        // Must fail open to local in-memory counter without throwing
+        LlmBudgetManager budget = new LlmBudgetManager(100, 0, 4, 2, clock, redis);
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.BACKGROUND)).isFalse();
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isTrue();
+        assertThat(budget.tryAcquire(LlmPriority.INTERACTIVE)).isFalse();
+
+        // Shared cooldown still works locally when Redis is down
+        assertThat(budget.isInCooldown()).isFalse();
+        budget.recordRateLimitCooldown(false);
+        assertThat(budget.isInCooldown()).isTrue();
+        now.set(now.get().plusSeconds(61));
+        assertThat(budget.isInCooldown()).isFalse();
     }
 }

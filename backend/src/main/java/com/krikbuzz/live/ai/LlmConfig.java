@@ -2,12 +2,15 @@ package com.krikbuzz.live.ai;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.http.HttpClient;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
 
@@ -18,12 +21,17 @@ public class LlmConfig {
     private static final Logger log = LoggerFactory.getLogger(LlmConfig.class);
 
     @Bean
-    public LlmBudgetManager llmBudgetManager(LlmProperties properties) {
+    public LlmBudgetManager llmBudgetManager(
+            LlmProperties properties,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+    ) {
         return new LlmBudgetManager(
                 properties.rpmLimit(),
                 properties.reservedInteractive(),
                 properties.dailyLimit(),
-                properties.reservedDailyInteractive()
+                properties.reservedDailyInteractive(),
+                Clock.systemUTC(),
+                redisTemplateProvider.getIfAvailable()
         );
     }
 

@@ -393,6 +393,50 @@ class AiUnitTest {
         verify(llm, never()).complete(anyString(), anyString(), any(), any());
     }
 
+    @Test
+    void inningsSummarySkipsLlmWithoutViewersOrDuringSharedCooldownAndStillStoresTemplate() {
+        UUID runId = UUID.randomUUID();
+        MatchEntity match = createMatch(runId);
+        List<BallEntity> balls = List.of(
+                ball(runId, 1, 1, 1, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 4, 0, ExtraType.NONE, false, true),
+                ball(runId, 2, 1, 2, "Aarav Sharma", "Omkar Pawar", "Rohan Deshmukh", 6, 0, ExtraType.NONE, false, true)
+        );
+        AiProperties aiProps = new AiProperties(false, 16, 8, 5, 60_000L);
+        LlmProperties llmProps = new LlmProperties("gemini", "gemini-3.5-flash-lite", "k", "", 1000, 1000, 15, 10, 450, 350);
+        LlmClient llm = mock(LlmClient.class);
+        when(llm.isEnabled()).thenReturn(true);
+
+        var matchRepo = mock(com.krikbuzz.live.match.MatchRepository.class);
+        when(matchRepo.findById("demo")).thenReturn(java.util.Optional.of(match));
+        var ballRepo = mock(com.krikbuzz.live.match.BallRepository.class);
+        when(ballRepo.findByMatchIdAndRunIdAndInningsOrderBySeqAsc("demo", runId, 1)).thenReturn(balls);
+        var jdbc = mock(JdbcTemplate.class);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(), any(), any())).thenReturn(0);
+        when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(1);
+        var publisher = mock(MatchEventPublisher.class);
+        var presence = mock(com.krikbuzz.live.realtime.MatchPresenceService.class);
+        when(presence.hasActiveViewers("demo")).thenReturn(false);
+        var budget = new com.krikbuzz.live.ai.LlmBudgetManager(15, 10, 450, 350);
+
+        var svc = new com.krikbuzz.live.ai.InningsSummaryService(
+                aiProps, llmProps, llm, matchRepo, ballRepo, jdbc, publisher,
+                new tools.jackson.databind.ObjectMapper(), presence, budget);
+        var dto = svc.generateAndStore("demo", runId, 1);
+        assertThat(dto).isNotNull();
+        assertThat(dto.source()).isEqualTo("TEMPLATE");
+        assertThat(dto.highlights()).hasSize(3);
+        verify(llm, never()).complete(anyString(), anyString(), any(), any());
+        verify(publisher).publishAfterCommit(eq("demo"), any());
+
+        // Even WITH viewers, shared HTTP 429 cooldown skips LLM call
+        when(presence.hasActiveViewers("demo")).thenReturn(true);
+        budget.recordRateLimitCooldown(true);
+        var dtoCooldown = svc.generateAndStore("demo", runId, 1);
+        assertThat(dtoCooldown).isNotNull();
+        assertThat(dtoCooldown.source()).isEqualTo("TEMPLATE");
+        verify(llm, never()).complete(anyString(), anyString(), any(), any());
+    }
+
     private MatchEntity createMatch(UUID runId) {
         try {
             var ctor = MatchEntity.class.getDeclaredConstructor();

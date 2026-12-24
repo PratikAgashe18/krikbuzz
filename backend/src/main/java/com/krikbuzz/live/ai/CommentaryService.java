@@ -50,6 +50,7 @@ public class CommentaryService {
     private final JdbcTemplate jdbcTemplate;
     private final MatchEventPublisher eventPublisher;
     private final MatchPresenceService presenceService;
+    private final LlmBudgetManager budgetManager;
 
     private final BlockingQueue<BallDto> queue;
     private final Semaphore overflowTemplateSlots = new Semaphore(4);
@@ -62,7 +63,7 @@ public class CommentaryService {
     private final AtomicLong templateErrorCount = new AtomicLong(0);
 
     private volatile boolean running = false;
-    private volatile long providerCooldownUntilMs = 0L;
+    private volatile long localCooldownUntilMs = 0L;
     private Thread workerThread;
 
     public record CommentaryStats(
@@ -83,7 +84,18 @@ public class CommentaryService {
             JdbcTemplate jdbcTemplate,
             MatchEventPublisher eventPublisher
     ) {
-        this(aiProperties, llmProperties, llmClient, jdbcTemplate, eventPublisher, null);
+        this(aiProperties, llmProperties, llmClient, jdbcTemplate, eventPublisher, null, null);
+    }
+
+    public CommentaryService(
+            AiProperties aiProperties,
+            LlmProperties llmProperties,
+            LlmClient llmClient,
+            JdbcTemplate jdbcTemplate,
+            MatchEventPublisher eventPublisher,
+            MatchPresenceService presenceService
+    ) {
+        this(aiProperties, llmProperties, llmClient, jdbcTemplate, eventPublisher, presenceService, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -93,7 +105,8 @@ public class CommentaryService {
             LlmClient llmClient,
             JdbcTemplate jdbcTemplate,
             MatchEventPublisher eventPublisher,
-            MatchPresenceService presenceService
+            MatchPresenceService presenceService,
+            LlmBudgetManager budgetManager
     ) {
         this.aiProperties = aiProperties;
         this.llmProperties = llmProperties;
@@ -101,6 +114,7 @@ public class CommentaryService {
         this.jdbcTemplate = jdbcTemplate;
         this.eventPublisher = eventPublisher;
         this.presenceService = presenceService;
+        this.budgetManager = budgetManager;
         this.queue = new ArrayBlockingQueue<>(aiProperties.commentaryQueueCapacity());
     }
 
@@ -204,7 +218,7 @@ public class CommentaryService {
         } else if (presenceService != null && !presenceService.hasActiveViewers(ball.matchId())) {
             templateNoViewersCount.incrementAndGet();
             text = buildTemplate(ball);
-        } else if (System.currentTimeMillis() < providerCooldownUntilMs) {
+        } else if (isInCooldown()) {
             templateBudgetCount.incrementAndGet();
             text = buildTemplate(ball);
         } else {
@@ -239,10 +253,9 @@ public class CommentaryService {
                     templateErrorCount.incrementAndGet();
                     if (ex.getMessage() != null && ex.getMessage().contains("HTTP 429")) {
                         boolean daily = ex.getMessage().contains("PerDay");
-                        long cooldownMs = daily ? 300_000L : 60_000L;
-                        providerCooldownUntilMs = System.currentTimeMillis() + cooldownMs;
-                        log.warn("Commentary pausing LLM calls for {}s after HTTP 429 (daily={}) match={} seq={}",
-                                cooldownMs / 1000L, daily, ball.matchId(), ball.seq());
+                        recordCooldown(daily);
+                        log.warn("Commentary pausing background LLM calls for {}s after HTTP 429 (daily={}) match={} seq={}",
+                                daily ? 300L : 60L, daily, ball.matchId(), ball.seq());
                     }
                 }
                 log.info("Commentary LLM fallback match={} seq={} reason={} detail={}",
@@ -278,6 +291,20 @@ public class CommentaryService {
                     ball.matchId(), ball.seq(), source, latencyMs,
                     modelCount.get(), templateCount.get(), templateNoViewersCount.get(),
                     templateBudgetCount.get(), templateVerifyCount.get(), templateErrorCount.get());
+        }
+    }
+
+    private boolean isInCooldown() {
+        return budgetManager != null
+                ? budgetManager.isInCooldown()
+                : System.currentTimeMillis() < localCooldownUntilMs;
+    }
+
+    private void recordCooldown(boolean daily) {
+        if (budgetManager != null) {
+            budgetManager.recordRateLimitCooldown(daily);
+        } else {
+            localCooldownUntilMs = System.currentTimeMillis() + (daily ? 300_000L : 60_000L);
         }
     }
 

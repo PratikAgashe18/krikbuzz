@@ -63,10 +63,10 @@ krikbuzz:
     base-url: ${LLM_BASE_URL:}
     timeout-ms: ${LLM_TIMEOUT_MS:4000}
     moderation-timeout-ms: ${MODERATION_TIMEOUT_MS:2000}
-    rpm-limit: ${LLM_RPM_LIMIT:30}
+    rpm-limit: ${LLM_RPM_LIMIT:15}
     reserved-interactive: ${LLM_RESERVED_INTERACTIVE:10}
-    daily-limit: ${LLM_DAILY_LIMIT:1000}
-    reserved-daily-interactive: ${LLM_RESERVED_DAILY_INTERACTIVE:200}
+    daily-limit: ${LLM_DAILY_LIMIT:450}
+    reserved-daily-interactive: ${LLM_RESERVED_DAILY_INTERACTIVE:350}
   ai:
     async-enabled: ${AI_ASYNC_ENABLED:true}
     commentary-queue-capacity: ${AI_COMMENTARY_QUEUE_CAPACITY:128}
