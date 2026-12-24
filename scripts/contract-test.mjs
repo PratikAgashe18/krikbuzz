@@ -175,28 +175,51 @@ async function main() {
   record("POST /predictions without token -> 401", predNoAuth.status === 401, `status=${predNoAuth.status}`);
 
   const sc2 = await req("/api/matches/demo/scorecard");
-  const completedOvers = Math.floor((sc2.json.legalBalls || 0) / 6);
-  const ballsInto = (sc2.json.legalBalls || 0) % 6;
-  let nextOver = (ballsInto === 0 && sc2.json.legalBalls === 0) ? 1 : completedOvers + (ballsInto === 0 ? 2 : 3);
-  let targetInn = sc2.json.innings;
-  if (nextOver > sc2.json.oversLimit) {
-    targetInn = sc2.json.innings === 1 ? 2 : 1;
-    nextOver = 1;
-  }
+  const computeOpenOver = async (scObj) => {
+    const legalBalls = scObj.legalBalls || 0;
+    const completedOvers = Math.floor(legalBalls / 6);
+    const oversLimit = scObj.oversLimit || 20;
+    const inn = scObj.innings || 1;
+    // Fetch the latest ball to distinguish "over N just ended" from "over N+1 started with a wide/no-ball".
+    const latestRes = await req(`/api/matches/demo/balls?since=${Math.max(0, (scObj.lastSeq || 0) - 1)}`);
+    const latestBalls = latestRes.json?.balls || [];
+    const latest = latestBalls.length ? latestBalls[latestBalls.length - 1] : null;
+    if (!latest || latest.innings !== inn) {
+      return { innings: inn, over: 1 };
+    }
+    // Over `completedOvers` just ended with no delivery in the next over -> next over is `completedOvers + 1`.
+    // Otherwise `latest.over` already has at least one delivery (including wide/no-ball) -> next over is `latest.over + 1`.
+    const candidateOver = (legalBalls > 0 && legalBalls % 6 === 0 && latest.over === completedOvers)
+      ? completedOvers + 1
+      : Math.max(latest.over, completedOvers) + 1;
+    if (candidateOver <= oversLimit) {
+      return { innings: inn, over: candidateOver };
+    }
+    return inn === 1 ? { innings: 2, over: 1 } : { innings: 1, over: 1 };
+  };
+
+  let open = await computeOpenOver(sc2.json);
   const badPred = await req("/api/matches/demo/predictions", {
     method: "POST", headers: authHeader(fanToken),
-    body: JSON.stringify({ innings: targetInn, over: nextOver, bucket: "99+" })
+    body: JSON.stringify({ innings: open.innings, over: open.over, bucket: "99+" })
   });
   record("POST /predictions invalid bucket -> 400", badPred.status === 400, `status=${badPred.status}`);
 
-  // Try the exact open over (+1 buffer if over is right on boundary)
-  const exactOpen = (ballsInto === 0 && sc2.json.legalBalls === 0) ? 1 : completedOvers + 2;
-  const openInn = exactOpen <= sc2.json.oversLimit ? sc2.json.innings : (sc2.json.innings === 1 ? 2 : 1);
-  const openOver = exactOpen <= sc2.json.oversLimit ? exactOpen : 1;
-  const predOk = await req("/api/matches/demo/predictions", {
+  let predOk = await req("/api/matches/demo/predictions", {
     method: "POST", headers: authHeader(fanToken),
-    body: JSON.stringify({ innings: openInn, over: openOver, bucket: "6-10" })
+    body: JSON.stringify({ innings: open.innings, over: open.over, bucket: "6-10" })
   });
+  // If a delivery landed in the ~50ms between reading state and POST, re-resolve once cleanly.
+  if (predOk.status === 409) {
+    const scRetry = await req("/api/matches/demo/scorecard");
+    open = await computeOpenOver(scRetry.json);
+    predOk = await req("/api/matches/demo/predictions", {
+      method: "POST", headers: authHeader(fanToken),
+      body: JSON.stringify({ innings: open.innings, over: open.over, bucket: "6-10" })
+    });
+  }
+  const openInn = open.innings;
+  const openOver = open.over;
   record("POST /predictions valid -> 201", predOk.status === 201, `status=${predOk.status} inn=${openInn} over=${openOver}`);
 
   const predDup = await req("/api/matches/demo/predictions", {
