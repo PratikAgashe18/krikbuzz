@@ -95,6 +95,13 @@ erDiagram
 
 ---
 
+## Additional Read Endpoints (UI Refresh Restore)
+- `GET /api/matches/{id}/chat?limit=50` (public): returns `{"messages": [...]}` (`ChatMessageDto`, oldest-to-newest, `limit` `1..100`) from `chat_messages`. No `email` column exists and blocked (`422`) messages are never saved.
+- `GET /api/matches/{id}/commentary?since=<seq>&limit=60` (public): returns `{"commentary": [{"seq", "text"}]}` ascending where `commentary IS NOT NULL` (`since >= 0`, `limit` `1..200`). Keeps `GET /api/matches/{id}/balls` fields unchanged.
+- `MatchCentre.jsx` fetches both on `bootstrap()` alongside `balls`, `leaderboard`, and `summaries`, seeding `seenChatIdsRef` and merging `commentaryMap` to prevent duplicates with live WebSocket events.
+
+---
+
 ## Key Design Trade-Offs
 
 | Decision | Chosen Approach | Trade-Off / Why |
@@ -103,7 +110,7 @@ erDiagram
 | Realtime transport | Raw `TextWebSocketHandler` + Redis Pub/Sub (no STOMP/SockJS) | Smaller wire format, simpler replay/dedupe semantics, works identically for browsers and contract-test scripts. Lacks built-in broker durability, compensated by DB gap-fill + 3 s reconciliation. |
 | Frontend packaging | Next.js static export served by Spring Boot on same origin | Single deployable Docker image, zero CORS issues in production, simple Railway deploy. No SSR or dynamic un-prerendered path segments (uses `/matches/demo/` + `/match/?id=`). |
 | AI grounding | Allowlisted query enum + Java math + `FactVerifier` | Prevents hallucinated numbers and player names; prompt injection cannot alter computed scores. Less free-form than open-ended chat, intentionally trading verbosity for accuracy. |
-| AI commentary & quota | Presence-gated (Redis cross-instance counts) + bounded async queue + RPM/daily caps + template fallback | Zero wasted quota with no viewers and zero ball delay on slow/failing LLM calls. When quota is hit or timeout expires, users see deterministic template commentary instead of AI phrasing. |
+| AI commentary, summaries & quota | Presence-gated (Redis cross-instance counts) + bounded async queue + RPM/daily caps (`America/Los_Angeles` midnight reset in Redis, fail-open local fallback) + shared 429 cooldown + template fallback | Zero wasted quota with no viewers (commentary and innings summaries), counter survives restarts across instances, and zero ball delay on Redis/LLM failures. |
 | Moderation timeout | Default `2000 ms` (`MODERATION_TIMEOUT_MS`), zero DB tx during LLM call | Keeps chat responsive and never holds DB connections during external HTTP calls. On high cross-region latency to Gemini, more calls fall back to the EN/HI/Hinglish local blocklist. |
 | Database durability | PostgreSQL `synchronous_commit = on` | Prevents losing committed balls on DB crash so WS replay stays authoritative. Causes occasional 130–608 ms WAL fsync spikes on Railway shared storage. |
 | Scheduling | Dedicated `spring.task.scheduling.pool.size = 4` | Prevents 3 s WS reconciliation and 15 s prediction recovery sweeps from blocking the 2.5 s simulator tick. |

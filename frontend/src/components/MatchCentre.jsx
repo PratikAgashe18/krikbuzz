@@ -177,16 +177,37 @@ export default function MatchCentre({ matchId }) {
       const anchorSeq = Number(sc.lastSeq) || 0;
       lastSeqRef.current = anchorSeq;
 
-      // 2. Fetch recent balls, leaderboard, and innings summaries in parallel.
+      // 2. Fetch recent balls, commentary, chat history, leaderboard, and innings summaries in parallel.
       const historySince = Math.max(0, anchorSeq - 30);
-      const [ballsRes, lbRes, sumRes] = await Promise.all([
+      const [ballsRes, commentaryRes, chatRes, lbRes, sumRes] = await Promise.all([
         api.getBallsSince(matchId, historySince).catch(() => ({ balls: [] })),
+        api.getCommentarySince(matchId, historySince, 60).catch(() => ({ commentary: [] })),
+        api.getChatHistory(matchId, 50).catch(() => ({ messages: [] })),
         api.getLeaderboard(matchId).catch(() => ({ entries: [] })),
         api.getSummaries(matchId).catch(() => ({ summaries: [] }))
       ]);
 
       const loadedBalls = Array.isArray(ballsRes?.balls) ? [...ballsRes.balls].reverse() : [];
       setBalls(loadedBalls.slice(0, 60));
+
+      const restoredCommentary = {};
+      if (Array.isArray(commentaryRes?.commentary)) {
+        for (const item of commentaryRes.commentary) {
+          if (item && typeof item.seq === "number" && typeof item.text === "string") {
+            restoredCommentary[item.seq] = item.text;
+          }
+        }
+      }
+      setCommentaryMap((prev) => ({ ...restoredCommentary, ...prev }));
+
+      const loadedChat = Array.isArray(chatRes?.messages) ? chatRes.messages : [];
+      const seen = new Set();
+      for (const m of loadedChat) {
+        if (m && m.id) seen.add(m.id);
+      }
+      seenChatIdsRef.current = seen;
+      setChatMessages(loadedChat.slice(-100));
+
       setLeaderboard(Array.isArray(lbRes?.entries) ? lbRes.entries : []);
       const rawSummaries = Array.isArray(sumRes?.summaries) ? sumRes.summaries : [];
       setSummaries(sc.runId ? rawSummaries.filter((s) => s.runId === sc.runId) : rawSummaries);

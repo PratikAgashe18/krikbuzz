@@ -14,6 +14,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -78,5 +81,38 @@ public class ChatService {
             eventPublisher.publishAfterCommit(matchId, dto);
             return dto;
         });
+    }
+
+    /**
+     * Returns recent approved chat messages ordered oldest-to-newest for initial UI load.
+     * Blocked messages are never stored, and user emails are never queried or returned.
+     */
+    public List<ChatMessageDto> getRecentMessages(String matchId, int limit) {
+        if (!matchRepository.existsById(matchId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found: " + matchId);
+        }
+        if (limit < 1 || limit > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 100");
+        }
+        List<ChatMessageDto> rows = new ArrayList<>(jdbcTemplate.query(
+                """
+                SELECT id, match_id, user_id, user_name, text, created_at
+                FROM chat_messages
+                WHERE match_id = ?
+                ORDER BY created_at DESC, id DESC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> ChatMessageDto.of(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("match_id"),
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("user_name"),
+                        rs.getString("text"),
+                        rs.getTimestamp("created_at").toInstant()
+                ),
+                matchId, limit
+        ));
+        Collections.reverse(rows);
+        return rows;
     }
 }

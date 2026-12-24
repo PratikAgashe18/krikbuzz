@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -318,6 +320,43 @@ public class CommentaryService {
                 templateErrorCount.get(),
                 queue.size()
         );
+    }
+
+    /**
+     * Returns stored per-ball commentary lines with seq > since (up to the latest limit rows),
+     * ordered ascending by seq so page refreshes restore commentary without changing /balls.
+     */
+    public List<AiDtos.CommentaryHistoryItem> getCommentarySince(String matchId, long since, int limit) {
+        if (since < 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "since must be >= 0");
+        }
+        if (limit < 1 || limit > 200) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "limit must be between 1 and 200");
+        }
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM matches WHERE id = ?", Integer.class, matchId);
+        if (exists == null || exists == 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Match not found: " + matchId);
+        }
+        List<AiDtos.CommentaryHistoryItem> rows = new ArrayList<>(jdbcTemplate.query(
+                """
+                SELECT seq, commentary
+                FROM balls
+                WHERE match_id = ? AND seq > ? AND commentary IS NOT NULL
+                ORDER BY seq DESC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> new AiDtos.CommentaryHistoryItem(
+                        rs.getLong("seq"),
+                        rs.getString("commentary")
+                ),
+                matchId, since, limit
+        ));
+        Collections.reverse(rows);
+        return rows;
     }
 
     private String buildBallPrompt(BallDto b) {

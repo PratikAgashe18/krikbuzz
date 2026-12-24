@@ -301,6 +301,47 @@ class AiIntegrationTest {
     }
 
     @Test
+    void getCommentaryReturnsStoredLinesWithoutChangingBallsResponseShape() throws Exception {
+        BallDto b1 = matchBallService.advanceOneBall("demo", new Random(11));
+        BallDto b2 = matchBallService.advanceOneBall("demo", new Random(12));
+        BallDto b3 = matchBallService.advanceOneBall("demo", new Random(13));
+
+        jdbcTemplate.update("UPDATE balls SET commentary = ? WHERE match_id = 'demo' AND seq = ?",
+                "First line", b1.seq());
+        jdbcTemplate.update("UPDATE balls SET commentary = NULL WHERE match_id = 'demo' AND seq = ?",
+                b2.seq());
+        jdbcTemplate.update("UPDATE balls SET commentary = ? WHERE match_id = 'demo' AND seq = ?",
+                "Third line", b3.seq());
+
+        // Public GET returns only non-null commentary in ascending seq order
+        mockMvc.perform(get("/api/matches/demo/commentary?since=0&limit=60"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commentary.length()").value(2))
+                .andExpect(jsonPath("$.commentary[0].seq").value(b1.seq()))
+                .andExpect(jsonPath("$.commentary[0].text").value("First line"))
+                .andExpect(jsonPath("$.commentary[1].seq").value(b3.seq()))
+                .andExpect(jsonPath("$.commentary[1].text").value("Third line"));
+
+        // Filters by since
+        mockMvc.perform(get("/api/matches/demo/commentary?since=" + b1.seq() + "&limit=60"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commentary.length()").value(1))
+                .andExpect(jsonPath("$.commentary[0].seq").value(b3.seq()));
+
+        // Existing /balls response must NOT include commentary field
+        MvcResult ballsRes = mockMvc.perform(get("/api/matches/demo/balls?since=0"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(ballsRes.getResponse().getContentAsString()).doesNotContain("\"commentary\"");
+
+        // Validation: bad since/limit -> 400, unknown match -> 404
+        mockMvc.perform(get("/api/matches/demo/commentary?since=-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/matches/demo/commentary?limit=0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/matches/demo/commentary?limit=201")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/matches/missing/commentary")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void presenceServiceCountsViewersAcrossMultipleAppInstances() {
         var instance1 = new com.krikbuzz.live.realtime.MatchPresenceService(redisTemplate, "app-1");
         var instance2 = new com.krikbuzz.live.realtime.MatchPresenceService(redisTemplate, "app-2");

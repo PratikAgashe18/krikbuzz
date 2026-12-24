@@ -99,6 +99,10 @@
  * @property {number} seq
  * @property {string} text
  *
+ * @typedef {Object} CommentaryHistoryItem
+ * @property {number} seq
+ * @property {string} text
+ *
  * @typedef {Object} LeaderboardEntryDto
  * @property {number} rank
  * @property {string} userId

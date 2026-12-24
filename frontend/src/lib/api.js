@@ -97,6 +97,16 @@ export const api = {
   getSummaries: (matchId) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/summaries`),
 
+  /** @returns {Promise<{messages: import("./types").ChatMessageDto[]}>} */
+  getChatHistory: (matchId, limit = 50) =>
+    apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=${encodeURIComponent(limit)}`),
+
+  /** @returns {Promise<{commentary: import("./types").CommentaryHistoryItem[]}>} */
+  getCommentarySince: (matchId, since = 0, limit = 60) =>
+    apiRequest(
+      `/api/matches/${encodeURIComponent(matchId)}/commentary?since=${encodeURIComponent(since)}&limit=${encodeURIComponent(limit)}`
+    ),
+
   submitPrediction: (matchId, payload) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/predictions`, {
       method: "POST",

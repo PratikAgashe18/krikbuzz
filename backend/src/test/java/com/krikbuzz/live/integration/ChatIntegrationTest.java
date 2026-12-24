@@ -259,6 +259,61 @@ class ChatIntegrationTest {
         assertThat(denied.get()).isEqualTo(5);
     }
 
+    @Test
+    void getRecentChatReturnsApprovedMessagesInOrderWithoutEmailsOrBlockedMessages() throws Exception {
+        String email = "chat-hist-" + UUID.randomUUID() + "@example.com";
+        AuthUser u = signup(email, "History Fan");
+
+        // Post 2 clean messages and 1 blocked message
+        mockMvc.perform(post("/api/matches/demo/chat")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + u.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"First clean message\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/matches/demo/chat")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + u.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"You are an idiot\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(post("/api/matches/demo/chat")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + u.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Second clean message\"}"))
+                .andExpect(status().isCreated());
+
+        // Public GET without auth header returns only approved messages, oldest-to-newest, no email
+        MvcResult getRes = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/matches/demo/chat?limit=50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(2))
+                .andExpect(jsonPath("$.messages[0].text").value("First clean message"))
+                .andExpect(jsonPath("$.messages[1].text").value("Second clean message"))
+                .andExpect(jsonPath("$.messages[0].userName").value("History Fan"))
+                .andExpect(jsonPath("$.messages[0].email").doesNotExist())
+                .andReturn();
+        assertThat(getRes.getResponse().getContentAsString())
+                .doesNotContain(email)
+                .doesNotContain("idiot");
+
+        // Respects limit=1 (latest message only)
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/matches/demo/chat?limit=1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.messages[0].text").value("Second clean message"));
+
+        // Invalid limit -> 400, unknown match -> 404
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/matches/demo/chat?limit=0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/matches/demo/chat?limit=101"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/matches/missing/chat"))
+                .andExpect(status().isNotFound());
+    }
+
     private AuthUser signup(String email, String name) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)

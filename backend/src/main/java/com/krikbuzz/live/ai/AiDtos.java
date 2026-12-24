@@ -68,4 +68,10 @@ public final class AiDtos {
 
     public record SummariesResponse(List<InningsSummaryDto> summaries) {
     }
+
+    public record CommentaryHistoryItem(long seq, String text) {
+    }
+
+    public record CommentaryHistoryResponse(List<CommentaryHistoryItem> commentary) {
+    }
 }

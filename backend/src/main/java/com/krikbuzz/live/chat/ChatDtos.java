@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public final class ChatDtos {
@@ -35,5 +36,8 @@ public final class ChatDtos {
         public static ChatMessageDto of(UUID id, String matchId, UUID userId, String userName, String text, Instant createdAt) {
             return new ChatMessageDto("chat", id, matchId, userId, userName, text, createdAt);
         }
+    }
+
+    public record ChatHistoryResponse(List<ChatMessageDto> messages) {
     }
 }

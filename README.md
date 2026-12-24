@@ -102,10 +102,10 @@ See [`.env.example`](.env.example) for the complete template. Never commit real 
 | `LLM_API_KEY` | empty | Provider API key (set only via env/platform secrets) |
 | `LLM_TIMEOUT_MS` | `4000` | Timeout for commentary, Ask, and summaries |
 | `MODERATION_TIMEOUT_MS` | `2000` | Timeout for chat moderation (falls back to blocklist) |
-| `LLM_RPM_LIMIT` | `30` | Sliding 60 s total call cap |
+| `LLM_RPM_LIMIT` | `15` | Sliding 60 s total call cap |
 | `LLM_RESERVED_INTERACTIVE` | `10` | Per-minute calls reserved for moderation & Ask |
-| `LLM_DAILY_LIMIT` | `1000` | UTC daily total call cap (`0` = unlimited) |
-| `LLM_RESERVED_DAILY_INTERACTIVE` | `200` | Daily calls reserved for moderation & Ask |
+| `LLM_DAILY_LIMIT` | `450` | Daily total call cap (midnight `America/Los_Angeles`, Redis-backed w/ local fallback; `0` = unlimited) |
+| `LLM_RESERVED_DAILY_INTERACTIVE` | `350` | Daily calls reserved for moderation & Ask |
 | `AI_ASYNC_ENABLED` | `true` | Enables background commentary & summary workers |
 | `ASK_RATE_LIMIT_MAX` / `ASK_RATE_LIMIT_WINDOW_MS` | `5` / `60000` | Per-user Ask sliding-window limit |
 | `NEXT_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_WS_BASE_URL` | empty | Leave empty for same-origin builds |
@@ -161,11 +161,20 @@ Full diagrams, Flyway schema, and trade-offs live in [ARCHITECTURE.md](ARCHITECT
 
 ---
 
+## Additional Read Endpoints (UI Refresh Restore)
+
+Existing contract response fields (including `GET /api/matches/{id}/balls`, `scorecard`, and `POST /chat`) are unchanged. Two public read-only endpoints restore history on page reload:
+
+- `GET /api/matches/{id}/chat?limit=50` — returns `{"messages": [...]}` (oldest to newest, `limit` `1..100`, `400` invalid, `404` unknown match). Never returns emails or blocked (`422`) messages (blocked messages are not persisted).
+- `GET /api/matches/{id}/commentary?since=<seq>&limit=60` — returns `{"commentary": [{"seq", "text"}]}` (ascending `seq`, `commentary IS NOT NULL`, `since >= 0`, `limit` `1..200`, `400` invalid, `404` unknown match).
+
+---
+
 ## AI Usage Log
 
 | Tool | What It Generated | What Was Checked / Changed |
 |---|---|---|
-| Antigravity AI coding assistant (Gemini) | Backend Spring Boot packages (`auth`, `match`, `simulator`, `realtime`, `prediction`, `chat`, `ai`, `common`), Flyway `V1`–`V9` migrations, JUnit 5/Testcontainers tests, Next.js JS-only frontend (`frontend/`), React Bits `JS-TW` wiring, `Dockerfile`, `docker-compose.yml`, `scripts/contract-test.mjs`, `scripts/load-test.mjs`, `README.md`, `ARCHITECTURE.md` | Enforced live verification before passing phases; rejected fallback results as LLM passes; required fixing `Set.of` duplicate-element bug, Spring Boot `LlmProperties` record binding crash, 1/5 bowler overs cap, singular/plural grammar, `AnimatedList` hidden-tab mounting, `loadAuth` event recursion, `MODERATION_TIMEOUT_MS=2000` default, and clearing stale innings summaries on `runId` change. Audited tracked files and rotated/removed the key that appeared transiently in `aedc322`. Also ran the Task 2 Postgres backup/local-restore test and Railway region move (`Postgres`, `Redis`, `krikbuzz-app` → `asia-southeast1-eqsg3a`, `synchronous_commit=on`), plus Task 3 `FactVerifier` hardening (word-numbers, ordinals/milestone plurals like `"4th"`/`"100s"`, stat-slot bindings; fixed `extras: 3 wides` lookahead bug; `clean test` `66/66`, `0` skipped). |
+| Antigravity AI coding assistant (Gemini) | Backend Spring Boot packages (`auth`, `match`, `simulator`, `realtime`, `prediction`, `chat`, `ai`, `common`), Flyway `V1`–`V9` migrations, JUnit 5/Testcontainers tests, Next.js JS-only frontend (`frontend/`), React Bits `JS-TW` wiring, `Dockerfile`, `docker-compose.yml`, `scripts/contract-test.mjs`, `scripts/load-test.mjs`, `README.md`, `ARCHITECTURE.md` | Enforced live verification before passing phases; rejected fallback results as LLM passes; required fixing `Set.of` duplicate-element bug, Spring Boot `LlmProperties` record binding crash, 1/5 bowler overs cap, singular/plural grammar, `AnimatedList` hidden-tab mounting, `loadAuth` event recursion, `MODERATION_TIMEOUT_MS=2000` default, and clearing stale innings summaries on `runId` change. Audited tracked files and rotated/removed the key that appeared transiently in `aedc322`. Also ran the Task 2 Postgres backup/local-restore test and Railway region move (`Postgres`, `Redis`, `krikbuzz-app` → `asia-southeast1-eqsg3a`, `synchronous_commit=on`), Task 3 `FactVerifier` hardening (`66/66`), quota protection fix (`LLM_DAILY_LIMIT=450`, `LLM_RESERVED_DAILY_INTERACTIVE=350`, `LLM_RPM_LIMIT=15`, midnight `America/Los_Angeles` Redis counter with fail-open fallback, shared HTTP 429 cooldown, presence-gated innings summaries), and Task 4 public history endpoints (`GET /chat`, `GET /commentary`) + frontend refresh restore (`70/70`, `0` skipped; `npm run build` pass). |
 | Claude (Anthropic) | Code review, login-loop fix suggestion, real-match scores feature (`external/`, `RealMatches.jsx`), voice Ask and offline scorecard, link colour fix | Backend tests (63/63) and frontend build run through Antigravity. Voice Ask and offline reload not yet tested on a real device. |
 | Gemini API (`gemini-3.5-flash-lite`) | Live chat moderation verdicts (EN/HI/Hinglish), per-ball commentary (presence-gated), Ask query classification/phrasing, and innings summary wording | Every number and player name checked by Java `FactVerifier`; verified live `20/20` moderation verdicts (`task-712`) and live error logging exposing Free Tier `500` RPD `HTTP 429`. |
 
