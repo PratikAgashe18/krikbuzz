@@ -48,6 +48,7 @@ export default function MatchCentre({ matchId }) {
   const flashTimerRef = useRef(null);
   const refreshTimerRef = useRef(null);
   const seenChatIdsRef = useRef(new Set());
+  const prevWsStatusRef = useRef("connecting");
   const lastSeqRef = useRef(0);
   const currentRunIdRef = useRef(null);
 
@@ -161,9 +162,56 @@ export default function MatchCentre({ matchId }) {
     [scheduleScorecardRefresh, syncRunId]
   );
 
+  const reloadChatHistory = useCallback(async () => {
+    try {
+      const chatRes = await api.getChatHistory(matchId, 50);
+      const loadedChat = Array.isArray(chatRes?.messages) ? chatRes.messages : [];
+      if (loadedChat.length === 0) return;
+      setChatMessages((prev) => {
+        const byId = new Map();
+        for (const m of prev) {
+          if (m && m.id) byId.set(m.id, m);
+        }
+        for (const m of loadedChat) {
+          if (m && m.id && !byId.has(m.id)) {
+            byId.set(m.id, m);
+          }
+        }
+        const merged = Array.from(byId.values()).sort((a, b) => {
+          const ta = Date.parse(a.createdAt || "") || 0;
+          const tb = Date.parse(b.createdAt || "") || 0;
+          if (ta !== tb) return ta - tb;
+          return String(a.id).localeCompare(String(b.id));
+        });
+        const seen = new Set();
+        for (const m of merged) {
+          if (m && m.id) seen.add(m.id);
+        }
+        seenChatIdsRef.current = seen;
+        return merged.slice(-100);
+      });
+    } catch {
+      // Keep existing chat messages if history reload transiently fails.
+    }
+  }, [matchId]);
+
+  const handleWsStatus = useCallback(
+    (status) => {
+      const prev = prevWsStatusRef.current;
+      prevWsStatusRef.current = status;
+      setWsStatus(status);
+      // Reload missed chat messages after a reconnect transition (initial load uses bootstrap).
+      if (status === "live" && prev === "reconnecting") {
+        reloadChatHistory();
+      }
+    },
+    [reloadChatHistory]
+  );
+
   const bootstrap = useCallback(async () => {
     setLoading(true);
     setError("");
+    prevWsStatusRef.current = "connecting";
     if (streamRef.current) {
       streamRef.current.close();
       streamRef.current = null;
@@ -217,14 +265,14 @@ export default function MatchCentre({ matchId }) {
       streamRef.current = connectMatchStream({
         matchId,
         initialSince: anchorSeq,
-        onStatus: setWsStatus,
+        onStatus: handleWsStatus,
         onEvent: handleRealtimeEvent
       });
     } catch (err) {
       setError(err?.message || "Failed to load match centre.");
       setLoading(false);
     }
-  }, [matchId, handleRealtimeEvent]);
+  }, [matchId, handleRealtimeEvent, handleWsStatus]);
 
   useEffect(() => {
     bootstrap();
