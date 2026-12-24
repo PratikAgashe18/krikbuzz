@@ -98,7 +98,20 @@ erDiagram
 ## Additional Read Endpoints (UI Refresh Restore)
 - `GET /api/matches/{id}/chat?limit=50` (public): returns `{"messages": [...]}` (`ChatMessageDto`, oldest-to-newest, `limit` `1..100`) from `chat_messages`. No `email` column exists and blocked (`422`) messages are never saved.
 - `GET /api/matches/{id}/commentary?since=<seq>&limit=60` (public): returns `{"commentary": [{"seq", "text"}]}` ascending where `commentary IS NOT NULL` (`since >= 0`, `limit` `1..200`). Keeps `GET /api/matches/{id}/balls` fields unchanged.
-- `MatchCentre.jsx` fetches both on `bootstrap()` alongside `balls`, `leaderboard`, and `summaries`, seeding `seenChatIdsRef` and merging `commentaryMap` to prevent duplicates with live WebSocket events.
+- `MatchCentre.jsx` fetches both on `bootstrap()` alongside `balls`, `leaderboard`, and `summaries`, seeding `seenChatIdsRef` and merging `commentaryMap` to prevent duplicates with live WebSocket events. It also reloads `GET /api/matches/{id}/chat?limit=50` on reconnect (`reconnecting` → `live`), merging chronologically by `id` with no duplicates.
+
+---
+
+## Live Deployment & Load Tests (Singapore, `asia-southeast1-eqsg3a`)
+- All three Railway services (`krikbuzz-app`, `Postgres` 18 + `postgres-volume`, `Redis` 8.2 + `redis-volume`) run together in **Singapore (`asia-southeast1-eqsg3a`)** (`synchronous_commit = on`). Zero services remain in Amsterdam (`ams`).
+- Warm HTTP RTT (from India): median **`118 ms`** (down from `276 ms` in `ams`).
+- Five sequential 50-client runs (`60 s` each, `5` mid-run reconnects, 5,600 expected deliveries): **`0` missed**, **`0` duplicates**, `1` WS error (Run 3), `0` unexpected closes.
+  - Run 1: `p50=156 ms`, `p95=226 ms`, `p99=265 ms`, `max=1222 ms`, **`1` ball > 1 s** (`seq=42636`, `p50=153 ms`, isolated client spike).
+  - Run 2: `p50=222 ms`, `p95=327 ms`, `p99=353 ms`, `max=353 ms`, `0` > 1 s.
+  - Run 3: `p50=239 ms`, `p95=342 ms`, `p99=427 ms`, `max=427 ms`, `0` > 1 s (`1` WS error).
+  - Run 4: `p50=247 ms`, `p95=377 ms`, `p99=382 ms`, `max=383 ms`, `0` > 1 s.
+  - Run 5: `p50=166 ms`, `p95=285 ms`, `p99=317 ms`, `max=823 ms`, `0` > 1 s.
+- Recent Singapore server timings (`n=76`): `dbCommitMs` p50 `21 ms` / p95 `75 ms` / p99 `118 ms` / max `118 ms` (vs `ams` p95 `259 ms` / p99 `709 ms` / max `749 ms`), `redisPublishMs` p50 `4 ms`, `wsFanoutMs` p50 `0 ms`.
 
 ---
 
@@ -109,9 +122,9 @@ erDiagram
 | Ball creation & prediction locking | `SELECT ... FOR UPDATE` on `matches` row | Eliminates race conditions between ball creation, `/simulate`, and predictions across multiple instances. Slightly serializes writes per match, which is negligible at 1 ball / 2.5 s. |
 | Realtime transport | Raw `TextWebSocketHandler` + Redis Pub/Sub (no STOMP/SockJS) | Smaller wire format, simpler replay/dedupe semantics, works identically for browsers and contract-test scripts. Lacks built-in broker durability, compensated by DB gap-fill + 3 s reconciliation. |
 | Frontend packaging | Next.js static export served by Spring Boot on same origin | Single deployable Docker image, zero CORS issues in production, simple Railway deploy. No SSR or dynamic un-prerendered path segments (uses `/matches/demo/` + `/match/?id=`). |
-| AI grounding | Allowlisted query enum + Java math + `FactVerifier` | Prevents hallucinated numbers and player names; prompt injection cannot alter computed scores. Less free-form than open-ended chat, intentionally trading verbosity for accuracy. |
-| AI commentary, summaries & quota | Presence-gated (Redis cross-instance counts) + bounded async queue + RPM/daily caps (`America/Los_Angeles` midnight reset in Redis, fail-open local fallback) + shared 429 cooldown + template fallback | Zero wasted quota with no viewers (commentary and innings summaries), counter survives restarts across instances, and zero ball delay on Redis/LLM failures. |
-| Moderation timeout | Default `2000 ms` (`MODERATION_TIMEOUT_MS`), zero DB tx during LLM call | Keeps chat responsive and never holds DB connections during external HTTP calls. On high cross-region latency to Gemini, more calls fall back to the EN/HI/Hinglish local blocklist. |
-| Database durability | PostgreSQL `synchronous_commit = on` | Prevents losing committed balls on DB crash so WS replay stays authoritative. Causes occasional 130–608 ms WAL fsync spikes on Railway shared storage. |
+| AI grounding | Allowlisted query enum + Java math + hardened `FactVerifier` | Rejects digits, word-numbers, ordinals/milestone plurals (`"4th"`, `"100s"`), wrong-place stat swaps, and disallowed roster names; prompt injection cannot alter computed scores. See `README.md` for documented remaining gaps. |
+| AI commentary, summaries & quota | Presence-gated (Redis cross-instance counts) + bounded async queue + RPM/daily caps (`LLM_DAILY_LIMIT=450`, `LLM_RESERVED_DAILY_INTERACTIVE=350`, `LLM_RPM_LIMIT=15`, `LLM_RESERVED_INTERACTIVE=10`, midnight `America/Los_Angeles` reset in Redis, fail-open local fallback) + shared 429 cooldown + template fallback | Zero wasted quota with no viewers (commentary and innings summaries), counter survives restarts across instances, and zero ball delay on Redis/LLM failures. |
+| Moderation timeout | Default `2000 ms` (`MODERATION_TIMEOUT_MS`), zero DB tx during LLM call | Keeps chat responsive and never holds DB connections during external HTTP calls. Cold starts or slow Gemini replies fall back to the EN/HI/Hinglish local blocklist. |
+| Database durability | PostgreSQL `synchronous_commit = on` | Prevents losing committed balls on DB crash so WS replay stays authoritative. On Railway Singapore shared storage: `dbCommitMs` p50 `21 ms`, p95 `75 ms`, p99 `118 ms` (improved from `ams` p99 `709 ms`). |
 | Scheduling | Dedicated `spring.task.scheduling.pool.size = 4` | Prevents 3 s WS reconciliation and 15 s prediction recovery sweeps from blocking the 2.5 s simulator tick. |
 | Engine state reconstruction | Pure Java `reconstructState` from current run's `balls` | Guarantees exact consistency across restarts and leader failover with zero state drift. Reads up to ~250 rows per tick in T20; acceptable now, would move to persisted snapshots at 100k-fan scale. |

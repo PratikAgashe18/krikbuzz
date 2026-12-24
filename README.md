@@ -37,14 +37,14 @@ The mic button in Ask the Match uses the browser speech API and is hidden where 
 | Live cricket simulator (`demo` always live, 1/5 bowler cap) | **Done** | 500 T20 + 100 5-over tests pass; 20-run retention; monotonic `seq` |
 | WebSocket fan-out, replay (`since`), gap & reconciliation recovery | **Done** | Redis pub/sub, slow-client drop, two-instance Compose verified |
 | Over predictions (`FOR UPDATE` lock), idempotent scoring, leaderboard | **Done** | Concurrent race/idempotency tests pass; no emails exposed |
-| Live chat (5/10 s Redis rate limit) & moderation (`2000 ms` timeout) | **Done** | EN/HI/Hinglish blocklist fallback; no DB tx during LLM call |
-| AI Ask the Match (`QueryType` allowlist + `FactVerifier`) | **Done** | Java computes all numbers; refuses unanswerable/injection queries (`200`) |
-| AI commentary (presence-gated, daily cap, template fallback) | **Partial** | Works end-to-end; Gemini Free Tier (`500` RPD) falls back to templates when exhausted until billing is active |
-| Innings summary (3 highlights, once per innings, cleared on new `runId`) | **Done** | Stored & broadcast once; UI drops old run summaries on `runId` change |
+| Live chat (5/10 s Redis rate limit) & moderation (`2000 ms` timeout) | **Done** | EN/HI/Hinglish blocklist fallback; no DB tx during LLM call; cold-start `2000 ms` timeouts fall back to blocklist |
+| AI Ask the Match (`QueryType` allowlist + `FactVerifier`) | **Done** | Hardened `FactVerifier` (word-numbers, `"4th"`/`"100s"`, slot bindings); refuses unanswerable/injection queries (`200`) |
+| AI commentary & summaries (presence-gated, Pacific daily cap) | **Done** | Both presence-gated; `450` daily / `350` reserved for Ask+mod (`15`/`10` RPM); midnight `America/Los_Angeles` Redis counter w/ fail-open fallback; live sample `5/5` commentary accepted |
+| Chat & commentary history restore (on load & WS reconnect) | **Partial** | `GET /chat` & `GET /commentary` live, tested (`70/70`, no emails/blocked); reconnect reload built; **browser refresh not verified** |
 | Next.js JS-only frontend (`CountUp`, `BlurText`, `SpotlightCard`, `AnimatedList`) | **Done** | Static export served by Spring Boot on same origin; 0 HTML sinks |
-| 50-client load test — 0 missed, 0 duplicates, reconnect check | **Done** | Verified live (`totalMissed=0`, `reconnectMissed=0`, `duplicates=0`) |
-| 50-client load test — **every delivery < 1 s** (NTP-synced) | **Partial** | `p50=204 ms`, `p95=599 ms`; rare 1.1–1.6 s Railway shared-storage WAL fsync spike; local `w32time` stopped |
-| Interactive Chrome check at 360 px & desktop | **Not verified** | Code fixes applied for mobile tabs & auth recursion; Chrome DevTools `DevToolsActivePort` unavailable in this environment |
+| 50-client load test — 0 missed, 0 duplicates, reconnect check | **Done** | Verified across 5 Singapore runs (`totalMissed=0`, `reconnectMissed=0`, `duplicates=0`, 5,600 deliveries) |
+| 50-client load test — **every delivery < 1 s** (NTP-synced) | **Partial** | Singapore: `4/5` runs had `0` balls > 1 s (`p99` `265–427 ms`); Run 1 had 1 isolated client ball > 1 s (`seq=42636`, `p50=153 ms`, `max=1222 ms`); `w32time` dispersion `8.7 s` |
+| Interactive Chrome check at 360 px & desktop, voice Ask, offline reload | **Not verified** | Chrome DevTools `DevToolsActivePort` unavailable; voice Ask & offline reload not yet tested on a real device |
 
 ---
 
@@ -118,16 +118,36 @@ The root [`Dockerfile`](Dockerfile) builds everything into one image:
 2. `maven:3.9-eclipse-temurin-21` packages the Spring Boot JAR.
 3. `eclipse-temurin:21-jre` serves the JAR + `/app/static` on port `8080` as a non-root user.
 
-Railway runs `krikbuzz-app` (`sleepApplication: false` in `railway.json`), private managed PostgreSQL, and private managed Redis:
+Railway runs all three services together in **Singapore (`asia-southeast1-eqsg3a`)** — `krikbuzz-app` (`sleepApplication: false` in `railway.json`), private managed PostgreSQL 18 (`postgres-volume`, `synchronous_commit = on`), and private managed Redis 8.2 (`redis-volume`). All three were moved sequentially from Amsterdam (`ams`) with zero services remaining in `ams`, keeping the same live URL after a verified local `pg_dump` + Postgres 18 restore test (`0` errors, all 11 tables matched):
 ```bash
-railway up --service krikbuzz-app --detach --json
+railway up --service krikbuzz-app --detach
 ```
 
 ---
 
-## AI Commentary Behavior
-- Live AI commentary runs **only while at least one WebSocket viewer is connected** to that match across all app instances (`MatchPresenceService` via Redis TTL keys). Otherwise deterministic template lines are saved and broadcast with zero LLM calls.
-- When RPM, UTC daily cap (`LLM_DAILY_LIMIT`), or provider quota (`HTTP 429 RESOURCE_EXHAUSTED`) is hit, commentary falls back automatically to templates (60 s per-minute / 300 s daily cooldown) while reserving interactive capacity for moderation and Ask.
+## AI Commentary, Summaries & Quota Behavior
+- Both **live AI commentary** and **AI innings summaries** run **only while at least one WebSocket viewer is connected** to that match across all app instances (`MatchPresenceService` via Redis TTL keys). Otherwise deterministic templates are stored and broadcast with zero LLM calls.
+- Daily quota resets at **midnight `America/Los_Angeles`** (Google's Gemini quota day) using an atomic Redis Lua script (`krikbuzz:llm:daily:YYYY-MM-DD`, TTL `48h`). If Redis is unavailable, `LlmBudgetManager` fails open to local in-memory state so the live feed never stops.
+- Active defaults (matched to Free Tier `500` RPD): `LLM_DAILY_LIMIT=450`, `LLM_RESERVED_DAILY_INTERACTIVE=350` (reserving `350`/day for chat moderation & Ask, capping background commentary + summaries at `100`/day), `LLM_RPM_LIMIT=15`, `LLM_RESERVED_INTERACTIVE=10`.
+- On `HTTP 429 RESOURCE_EXHAUSTED`, a shared cooldown (`60 s` per-minute / `300 s` per-day, synced via Redis) pauses **both** `CommentaryService` and `InningsSummaryService`.
+- **Chat moderation** defaults to `MODERATION_TIMEOUT_MS=2000` (no DB transaction held during the HTTP call); cold-start or slow Gemini responses fall back immediately to the local EN/HI/Hinglish blocklist (observed on cold deploy during `contract-test.mjs`).
+- **Live `FactVerifier` sample (post-quota-reset):** `5/5` live commentary lines accepted (`0` rejected, `857–2963 ms`, including `"eighteenth over"` and `"1 single"`); `1/2` Ask phrasings accepted (`TOP_SCORER`: `"Aarav Sharma is the top scorer with 73 runs from 56 balls."`), while `SCORE` from `contract-test.mjs` failed phrasing verification and returned the exact template (logs do not record the rejected raw phrasing text, so true catch vs false positive is unverified).
+
+---
+
+## Live 50-Client Load Test Results (Singapore, `asia-southeast1-eqsg3a`)
+
+Measured from India (`IST`, `w32time` running via `time.windows.com`, `Root Dispersion: 8.7180049s`; warm HTTP RTT median dropped from `276 ms` in Amsterdam to **`118 ms`** in Singapore). Command: `CLIENTS=50 DURATION_SEC=60 RECONNECT_COUNT=5 node scripts/load-test.mjs https://krikbuzz-app-production.up.railway.app`.
+
+| Run | Seq range (balls) | Skew (±uncertainty) | Missed (steady/reconn) | Duplicates | Errors / Closes | p50 | p95 | p99 | max | Balls > 1 s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `42633..42655` (23) | `-625 ms` (±138 ms) | `0` (`0`/`0`) | `0` | `0` / `0` | `156 ms` | `226 ms` | `265 ms` | **`1222 ms`** | `1` (`seq=42636`, `p50=153 ms`) |
+| 2 | `42662..42683` (22) | `-657 ms` (±140 ms) | `0` (`0`/`0`) | `0` | `0` / `0` | `222 ms` | `327 ms` | `353 ms` | `353 ms` | `0` |
+| 3 | `42691..42712` (22) | `-585 ms` (±182 ms) | `0` (`0`/`0`) | `0` | `1` / `0` | `239 ms` | `342 ms` | `427 ms` | `427 ms` | `0` |
+| 4 | `42719..42741` (23) | `-640 ms` (±280 ms) | `0` (`0`/`0`) | `0` | `0` / `0` | `247 ms` | `377 ms` | `382 ms` | `383 ms` | `0` |
+| 5 | `42748..42769` (22) | `-548 ms` (±139 ms) | `0` (`0`/`0`) | `0` | `0` / `0` | `166 ms` | `285 ms` | `317 ms` | `823 ms` | `0` |
+
+Totals across 5 runs (112 balls, 5,600 expected deliveries): **`0` missed** (including 25 mid-run reconnects), **`0` duplicates**, `1` WS error, `0` unexpected closes, and `1` isolated client ball over 1 s (`seq=42636`: `p50=153 ms`, `max=1222 ms`). Recent Singapore server stage timings (`n=76`): `dbCommitMs` p50 `21 ms` / p95 `75 ms` / p99 `118 ms` / max `118 ms` (down from Amsterdam p95 `259 ms` / p99 `709 ms` / max `749 ms`), `redisPublishMs` p50 `4 ms`, `wsFanoutMs` p50 `0 ms`.
 
 ---
 
@@ -165,7 +185,7 @@ Full diagrams, Flyway schema, and trade-offs live in [ARCHITECTURE.md](ARCHITECT
 
 Existing contract response fields (including `GET /api/matches/{id}/balls`, `scorecard`, and `POST /chat`) are unchanged. Two public read-only endpoints restore history on page reload:
 
-- `GET /api/matches/{id}/chat?limit=50` — returns `{"messages": [...]}` (oldest to newest, `limit` `1..100`, `400` invalid, `404` unknown match). Never returns emails or blocked (`422`) messages (blocked messages are not persisted).
+- `GET /api/matches/{id}/chat?limit=50` — returns `{"messages": [...]}` (oldest to newest, `limit` `1..100`, `400` invalid, `404` unknown match). Never returns emails or blocked (`422`) messages (blocked messages are not persisted). Also reloaded automatically after a WebSocket reconnect (`reconnecting` → `live`), merging by message `id` without duplicates.
 - `GET /api/matches/{id}/commentary?since=<seq>&limit=60` — returns `{"commentary": [{"seq", "text"}]}` (ascending `seq`, `commentary IS NOT NULL`, `since >= 0`, `limit` `1..200`, `400` invalid, `404` unknown match).
 
 ---
@@ -174,17 +194,19 @@ Existing contract response fields (including `GET /api/matches/{id}/balls`, `sco
 
 | Tool | What It Generated | What Was Checked / Changed |
 |---|---|---|
-| Antigravity AI coding assistant (Gemini) | Backend Spring Boot packages (`auth`, `match`, `simulator`, `realtime`, `prediction`, `chat`, `ai`, `common`), Flyway `V1`–`V9` migrations, JUnit 5/Testcontainers tests, Next.js JS-only frontend (`frontend/`), React Bits `JS-TW` wiring, `Dockerfile`, `docker-compose.yml`, `scripts/contract-test.mjs`, `scripts/load-test.mjs`, `README.md`, `ARCHITECTURE.md` | Enforced live verification before passing phases; rejected fallback results as LLM passes; required fixing `Set.of` duplicate-element bug, Spring Boot `LlmProperties` record binding crash, 1/5 bowler overs cap, singular/plural grammar, `AnimatedList` hidden-tab mounting, `loadAuth` event recursion, `MODERATION_TIMEOUT_MS=2000` default, and clearing stale innings summaries on `runId` change. Audited tracked files and rotated/removed the key that appeared transiently in `aedc322`. Also ran the Task 2 Postgres backup/local-restore test and Railway region move (`Postgres`, `Redis`, `krikbuzz-app` → `asia-southeast1-eqsg3a`, `synchronous_commit=on`), Task 3 `FactVerifier` hardening (`66/66`), quota protection fix (`LLM_DAILY_LIMIT=450`, `LLM_RESERVED_DAILY_INTERACTIVE=350`, `LLM_RPM_LIMIT=15`, midnight `America/Los_Angeles` Redis counter with fail-open fallback, shared HTTP 429 cooldown, presence-gated innings summaries), and Task 4 public history endpoints (`GET /chat`, `GET /commentary`) + frontend refresh restore (`70/70`, `0` skipped; `npm run build` pass). |
+| Antigravity AI coding assistant (Gemini) | Backend Spring Boot packages (`auth`, `match`, `simulator`, `realtime`, `prediction`, `chat`, `ai`, `common`), Flyway `V1`–`V9` migrations, JUnit 5/Testcontainers tests, Next.js JS-only frontend (`frontend/`), React Bits `JS-TW` wiring, `Dockerfile`, `docker-compose.yml`, `scripts/contract-test.mjs`, `scripts/load-test.mjs`, `README.md`, `ARCHITECTURE.md` | Enforced live verification before passing phases; rejected fallback results as LLM passes; required fixing `Set.of` duplicate-element bug, Spring Boot `LlmProperties` record binding crash, 1/5 bowler overs cap, singular/plural grammar, `AnimatedList` hidden-tab mounting, `loadAuth` event recursion, `MODERATION_TIMEOUT_MS=2000` default, and clearing stale innings summaries on `runId` change. Audited tracked files and Git history (confirmed `aedc322` is unreachable locally, not on `main`). Ran Task 2 Postgres backup/local-restore test, Railway region move (`Postgres`, `Redis`, `krikbuzz-app` → `asia-southeast1-eqsg3a`, `synchronous_commit=on`), 5 Singapore 50-client load tests, Task 3 `FactVerifier` hardening (`66/66`), quota fix (`450`/`350` daily, `15`/`10` RPM, midnight `America/Los_Angeles` Redis counter, shared 429 cooldown, presence-gated summaries), Task 4 public history endpoints (`GET /chat`, `GET /commentary`) + refresh restore (`70/70`, `0` skipped), live `FactVerifier` sample (`5/5` commentary accepted, `1/2` Ask rejected), `backend/mvnw` chmod `+x` (`42d6c2c`), chat reload on WS reconnect, and Task 5 doc sync. |
 | Claude (Anthropic) | Code review, login-loop fix suggestion, real-match scores feature (`external/`, `RealMatches.jsx`), voice Ask and offline scorecard, link colour fix | Backend tests (63/63) and frontend build run through Antigravity. Voice Ask and offline reload not yet tested on a real device. |
 | Gemini API (`gemini-3.5-flash-lite`) | Live chat moderation verdicts (EN/HI/Hinglish), per-ball commentary (presence-gated), Ask query classification/phrasing, and innings summary wording | Every number and player name checked by Java `FactVerifier`; verified live `20/20` moderation verdicts (`task-712`) and live error logging exposing Free Tier `500` RPD `HTTP 429`. |
 
 ---
 
 ## Known Limitations
-- **Interactive browser check:** Chrome DevTools `DevToolsActivePort` was unavailable in this environment, so mobile (360 px) and desktop visual checks were not run in an interactive Chrome session; logic fixes were validated via production static build and Node checks.
-- **Clock sync on Windows host:** `w32time` is stopped locally, so `scripts/load-test.mjs` calibrates skew via HTTP `Date` second-boundary probes (~±300–476 ms uncertainty). Run on an NTP-synced host for strict sub-second SLA certification.
-- **Railway deployment topology:** Runs 1 app replica on Railway with shared-storage Postgres (occasional 130–608 ms WAL commit spikes); multi-instance fan-out and failover are verified in Docker Compose (`app1` + `app2` + `nginx`) and Testcontainers.
-- **Key rotation reminder:** Commit `aedc322` briefly contained a non-empty `LLM_API_KEY` in `.env.example` (removed in `09d57f0`, history not rewritten). Rotate that key if still active.
+- **Interactive browser & device checks (not verified):** Chrome DevTools `DevToolsActivePort` was unavailable in this environment, so mobile (`360 px`), desktop visual layout, page refresh restore, voice Ask on a real mic, and offline PWA reload were not verified in an interactive browser/device.
+- **Clock sync on Windows host:** `w32time` is running (`Stratum 5`, `time.windows.com`), though `Root Dispersion` was still `8.7180049s`; `scripts/load-test.mjs` calibrates skew via HTTP `Date` second-boundary probes (`±138–280 ms` uncertainty from India to Singapore). Run on a converged NTP-synced host for strict sub-second SLA certification.
+- **Railway deployment topology:** All 3 services (`krikbuzz-app`, `Postgres`, `Redis`) and both volumes run in **Singapore (`asia-southeast1-eqsg3a`)** (`1` app replica, `synchronous_commit = on`). Multi-instance fan-out and failover are verified in Docker Compose (`app1` + `app2` + `nginx`) and Testcontainers.
+- **Moderation cold-start fallback:** `MODERATION_TIMEOUT_MS=2000` occasionally times out on cold start or slow Gemini calls (seen in `contract-test.mjs`), falling back to the local EN/HI/Hinglish blocklist.
+- **Git history note (`aedc322`):** Commit `aedc322` (which held a non-empty `LLM_API_KEY` in `.env.example`) and `09d57f0` (which removed it) are **not** on `main` or any branch — they exist only as unreachable dangling objects in the local `.git` store. On `main`, the corresponding commits are `eed5bfb` and `671b90c`, both with an empty `LLM_API_KEY=`. Rotate that key if it was ever active (and run `git gc --prune=now` locally if desired to remove dangling objects).
+- **Unverified Ask phrasing rejection:** During post-deploy `contract-test.mjs`, 1 `SCORE` phrasing failed `FactVerifier` and returned the exact template; logs do not print rejected raw candidate text, so whether it was a true hallucination catch or false positive is unverified.
 
 ### `FactVerifier` Limitations
 - **Qualitative prose without numbers:** does not verify claims like `"clean bowled"` (when dismissed caught), shot directions (`"over long-on"`), or subjective claims (`"record chase"`).
