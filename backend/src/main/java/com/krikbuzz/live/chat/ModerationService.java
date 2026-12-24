@@ -16,13 +16,13 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * Moderates chat messages in English, Hindi, and Hinglish before persistence or broadcast.
- * Enforces a strict 2-second timeout on the LLM call and falls back to {@link BlocklistModeration}
+ * Enforces a configurable timeout (default 4 seconds) on the LLM call and falls back to {@link BlocklistModeration}
  * on timeout, disabled provider, budget exhaustion, or provider error.
  */
 @Service
 public class ModerationService {
 
-    public static final long DEFAULT_MODERATION_TIMEOUT_MS = 2000L;
+    public static final long DEFAULT_MODERATION_TIMEOUT_MS = 4000L;
 
     private static final Logger log = LoggerFactory.getLogger(ModerationService.class);
 

@@ -16,16 +16,20 @@ public final class BlocklistModeration {
             "fuck", "fucking", "fucker", "motherfucker", "fck", "fuk", "fking",
             "shit", "bullshit", "bitch",
             "asshole", "bastard", "idiot", "moron", "retard", "cunt", "dick", "slut",
-            "whore", "kys", "kill yourself",
-            // Hinglish (romanized Hindi abuse)
+            "whore", "kys", "kill yourself", "end your life",
+            "go jump off a cliff", "jump off a cliff", "go die",
+            "everyone hates you", "nobody wants you here", "disappear forever",
+            // Hinglish (romanized Hindi abuse & harassment phrases)
             "madarchod", "mc", "bhenchod", "behenchod", "bc", "chutiya", "chutiye",
             "harami", "kamina", "kamine", "gandu", "bhosdike", "bsdk", "lodu",
-            "randi", "kutte", "kutta", "sala", "suar", "ullu ka pattha", "bakwas mat kar"
+            "randi", "kutte", "kutta", "sala", "suar", "ullu ka pattha", "bakwas mat kar",
+            "dafa ho ja", "ghatiya aadmi", "mar jao", "mar ja", "nikal yahan se"
     );
 
     private static final List<String> DEVANAGARI_TERMS = List.of(
             "मादरचोद", "बहनचोद", "चूतिया", "हरामी", "कमीना", "गांडू", "भोसड़ीके",
-            "रंडी", "कुत्ते", "कुत्ता", "लौडू", "सुअर"
+            "रंडी", "कुत्ते", "कुत्ता", "लौडू", "सुअर",
+            "मर जाओ", "मर जा", "दफा हो जा", "घटिया आदमी", "घटिया इंसान", "किसी काम के नहीं"
     );
 
     private static final List<Pattern> LATIN_PATTERNS = LATIN_TERMS.stream()

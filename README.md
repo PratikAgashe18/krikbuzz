@@ -37,7 +37,7 @@ The mic button in Ask the Match uses the browser speech API and is hidden where 
 | Live cricket simulator (`demo` always live, 1/5 bowler cap) | **Done** | 500 T20 + 100 5-over tests pass; 20-run retention; monotonic `seq` |
 | WebSocket fan-out, replay (`since`), gap & reconciliation recovery | **Done** | Redis pub/sub, slow-client drop, two-instance Compose verified |
 | Over predictions (`FOR UPDATE` lock), idempotent scoring, leaderboard | **Done** | Concurrent race/idempotency tests pass; no emails exposed |
-| Live chat (5/10 s Redis rate limit) & moderation (`2000 ms` timeout) | **Done** | EN/HI/Hinglish blocklist fallback; no DB tx during LLM call; cold-start `2000 ms` timeouts fall back to blocklist |
+| Live chat (5/10 s Redis rate limit) & moderation (`4000 ms` timeout) | **Done** | EN/HI/Hinglish blocklist fallback; no DB tx during LLM call; subtle abuse can still slip through if Gemini times out or quota is exhausted |
 | AI Ask the Match (`QueryType` allowlist + `FactVerifier`) | **Done** | Hardened `FactVerifier` (word-numbers, `"4th"`/`"100s"`, slot bindings); refuses unanswerable/injection queries (`200`) |
 | AI commentary & summaries (presence-gated, Pacific daily cap) | **Done** | Both presence-gated; `450` daily / `350` reserved for Ask+mod (`15`/`10` RPM); midnight `America/Los_Angeles` Redis counter w/ fail-open fallback; live sample `5/5` commentary accepted |
 | Chat & commentary history restore (on load & WS reconnect) | **Partial** | `GET /chat` & `GET /commentary` live, tested (`70/70`, no emails/blocked); reconnect reload built; **browser refresh not verified** |
@@ -101,7 +101,7 @@ See [`.env.example`](.env.example) for the complete template. Never commit real 
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Provider model name |
 | `LLM_API_KEY` | empty | Provider API key (set only via env/platform secrets) |
 | `LLM_TIMEOUT_MS` | `4000` | Timeout for commentary, Ask, and summaries |
-| `MODERATION_TIMEOUT_MS` | `2000` | Timeout for chat moderation (falls back to blocklist) |
+| `MODERATION_TIMEOUT_MS` | `4000` | Timeout for chat moderation (falls back to blocklist) |
 | `LLM_RPM_LIMIT` | `15` | Sliding 60 s total call cap |
 | `LLM_RESERVED_INTERACTIVE` | `10` | Per-minute calls reserved for moderation & Ask |
 | `LLM_DAILY_LIMIT` | `450` | Daily total call cap (midnight `America/Los_Angeles`, Redis-backed w/ local fallback; `0` = unlimited) |
@@ -130,7 +130,7 @@ railway up --service krikbuzz-app --detach
 - Daily quota resets at **midnight `America/Los_Angeles`** (Google's Gemini quota day) using an atomic Redis Lua script (`krikbuzz:llm:daily:YYYY-MM-DD`, TTL `48h`). If Redis is unavailable, `LlmBudgetManager` fails open to local in-memory state so the live feed never stops.
 - Active defaults (matched to Free Tier `500` RPD): `LLM_DAILY_LIMIT=450`, `LLM_RESERVED_DAILY_INTERACTIVE=350` (reserving `350`/day for chat moderation & Ask, capping background commentary + summaries at `100`/day), `LLM_RPM_LIMIT=15`, `LLM_RESERVED_INTERACTIVE=10`.
 - On `HTTP 429 RESOURCE_EXHAUSTED`, a shared cooldown (`60 s` per-minute / `300 s` per-day, synced via Redis) pauses **both** `CommentaryService` and `InningsSummaryService`.
-- **Chat moderation** defaults to `MODERATION_TIMEOUT_MS=2000` (no DB transaction held during the HTTP call); cold-start or slow Gemini responses fall back immediately to the local EN/HI/Hinglish blocklist (observed on cold deploy during `contract-test.mjs`).
+- **Chat moderation** defaults to `MODERATION_TIMEOUT_MS=4000` (no DB transaction held during the HTTP call); explicit profanity and clear multi-word self-harm/harassment phrases (EN/HI/Hinglish) are caught immediately by the local blocklist. If Gemini times out or quota is exhausted, moderation fails open to the local blocklist, so **subtle abuse not in the blocklist can still get through**.
 - **Live `FactVerifier` sample (post-quota-reset):** `5/5` live commentary lines accepted (`0` rejected, `857–2963 ms`, including `"eighteenth over"` and `"1 single"`); `1/2` Ask phrasings accepted (`TOP_SCORER`: `"Aarav Sharma is the top scorer with 73 runs from 56 balls."`), while `SCORE` from `contract-test.mjs` failed phrasing verification and returned the exact template (logs do not record the rejected raw phrasing text, so true catch vs false positive is unverified).
 
 ---
@@ -204,7 +204,7 @@ Existing contract response fields (including `GET /api/matches/{id}/balls`, `sco
 - **Interactive browser & device checks (not verified):** Chrome DevTools `DevToolsActivePort` was unavailable in this environment, so mobile (`360 px`), desktop visual layout, page refresh restore, voice Ask on a real mic, and offline PWA reload were not verified in an interactive browser/device.
 - **Clock sync on Windows host:** `w32time` is running (`Stratum 5`, `time.windows.com`), though `Root Dispersion` was still `8.7180049s`; `scripts/load-test.mjs` calibrates skew via HTTP `Date` second-boundary probes (`±138–280 ms` uncertainty from India to Singapore). Run on a converged NTP-synced host for strict sub-second SLA certification.
 - **Railway deployment topology:** All 3 services (`krikbuzz-app`, `Postgres`, `Redis`) and both volumes run in **Singapore (`asia-southeast1-eqsg3a`)** (`1` app replica, `synchronous_commit = on`). Multi-instance fan-out and failover are verified in Docker Compose (`app1` + `app2` + `nginx`) and Testcontainers.
-- **Moderation cold-start fallback:** `MODERATION_TIMEOUT_MS=2000` occasionally times out on cold start or slow Gemini calls (seen in `contract-test.mjs`), falling back to the local EN/HI/Hinglish blocklist.
+- **Moderation fallback limitation (fail-open):** `MODERATION_TIMEOUT_MS=4000` gives Gemini more headroom than the previous `2000 ms` (which missed 2/7 subtle abuse messages on timeout), and the local blocklist catches explicit profanity plus clear multi-word self-harm/harassment phrases. However, because fallback fails open to avoid rejecting innocent fan messages during outages, **novel or subtle abuse can still get through if Gemini times out or the daily quota is exhausted**.
 - **Git history note (`aedc322`):** Commit `aedc322` (which held a non-empty `LLM_API_KEY` in `.env.example`) and `09d57f0` (which removed it) are **not** on `main` or any branch — they exist only as unreachable dangling objects in the local `.git` store. On `main`, the corresponding commits are `eed5bfb` and `671b90c`, both with an empty `LLM_API_KEY=`. Rotate that key if it was ever active (and run `git gc --prune=now` locally if desired to remove dangling objects).
 - **Unverified Ask phrasing rejection:** During post-deploy `contract-test.mjs`, 1 `SCORE` phrasing failed `FactVerifier` and returned the exact template; logs do not print rejected raw candidate text, so whether it was a true hallucination catch or false positive is unverified.
 

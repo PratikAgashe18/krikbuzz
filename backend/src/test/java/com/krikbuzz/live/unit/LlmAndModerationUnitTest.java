@@ -64,6 +64,27 @@ class LlmAndModerationUnitTest {
         assertThat(BlocklistModeration.isAbusive("Pass the ball quickly")).isFalse();
         assertThat(BlocklistModeration.isAbusive("Kya ball hai yaar, shaandaar bowling!")).isFalse();
         assertThat(BlocklistModeration.isAbusive("Six! Mumbai Mavericks on fire")).isFalse();
+
+        // Clear self-harm & harassment phrases (no single common words)
+        assertThat(BlocklistModeration.isAbusive("Nobody wants you here loser, go jump off a cliff")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("Jump off a cliff right now")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("You are worthless, disappear forever")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("Everyone hates you")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("Please end your life")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("abe ghatiya aadmi, yahan se dafa ho ja")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("tu nikal yahan se aur mar jao")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("तुम किसी काम के नहीं हो, मर जाओ")).isTrue();
+        assertThat(BlocklistModeration.isAbusive("दफा हो जा घटिया आदमी")).isTrue();
+
+        // Normal cricket banter containing related words MUST still pass
+        assertThat(BlocklistModeration.isAbusive("Jump for joy, what a massive six!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("What a killer yorker to end the over!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("Go Mumbai Mavericks, chase it down!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("Bad fielding there, come on team!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("That partnership just disappeared under pressure")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("Aaj dho dalo bhai, maza aa gaya!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("Is ball pe six mar bhai!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("Kya match chal raha hai, dosto!")).isFalse();
     }
 
     @Test
@@ -101,7 +122,7 @@ class LlmAndModerationUnitTest {
         when(broken.complete(anyString(), anyString(), any(), any()))
                 .thenThrow(new LlmException(LlmException.Reason.PROVIDER_ERROR, "429 quota"));
         assertThat(new ModerationService(broken, props).moderate("great yorker").allowed()).isTrue();
-        assertThat(ModerationService.DEFAULT_MODERATION_TIMEOUT_MS).isEqualTo(2000L);
+        assertThat(ModerationService.DEFAULT_MODERATION_TIMEOUT_MS).isEqualTo(4000L);
 
         // LLM returns garbage reply -> falls back cleanly to blocklist (allows clean, blocks abusive)
         LlmClient garbage = mock(LlmClient.class);

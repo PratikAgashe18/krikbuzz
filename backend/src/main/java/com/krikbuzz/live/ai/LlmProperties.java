@@ -26,7 +26,7 @@ public record LlmProperties(
             timeoutMs = 4000L;
         }
         if (moderationTimeoutMs <= 0) {
-            moderationTimeoutMs = 2000L;
+            moderationTimeoutMs = 4000L;
         }
         if (rpmLimit < 0) {
             rpmLimit = 0;
