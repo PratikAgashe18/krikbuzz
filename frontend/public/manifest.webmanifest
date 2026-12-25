@@ -3,8 +3,8 @@
   "short_name": "Krikbuzz",
   "start_url": "/matches/demo/",
   "display": "standalone",
-  "background_color": "#080d0b",
-  "theme_color": "#080d0b",
+  "background_color": "#0F1216",
+  "theme_color": "#0A66C2",
   "icons": [
     {
       "src": "/icon-192.png",

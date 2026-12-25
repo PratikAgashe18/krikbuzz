@@ -27,7 +27,6 @@ function computeOpenOver(sc, latestBall) {
       ? 1
       : completedOvers + (ballsIntoCurrent === 0 ? 1 : 2);
 
-  // If the first delivery of an over was an illegal ball (wide/no-ball), that over has started.
   if (
     latestBall &&
     latestBall.innings === sc.innings &&
@@ -91,35 +90,35 @@ export default function PredictionsPanel({ matchId, scorecard, latestBall = null
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-white">Predict Next Over</h2>
+          <Target className="h-4 w-4 text-[var(--primary-text)]" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-[var(--text)]">Predict Next Over</h2>
         </div>
         {openTarget && (
-          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+          <span className="rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--primary-text)]">
             Inn {openTarget.innings} · Ov {openTarget.over}
           </span>
         )}
       </div>
       <p className="mt-1 text-xs text-[var(--muted)]">
-        Exact bucket = <strong className="text-white">10 pts</strong>, adjacent ={" "}
-        <strong className="text-white">3 pts</strong>. Locks on the first ball of the over.
+        Exact bucket = <strong className="text-[var(--text)]">10 pts</strong>, adjacent ={" "}
+        <strong className="text-[var(--text)]">3 pts</strong>. Locks on the first ball of the over.
       </p>
 
       {!user ? (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[#0b120f] p-3">
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] p-3">
           <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
-            <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+            <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--amber-text)]" aria-hidden="true" />
             Sign in to submit predictions.
           </div>
           <Link
             href="/login"
-            className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-[#04120c] hover:bg-emerald-400"
+            className="shrink-0 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]"
           >
             Sign in
           </Link>
         </div>
       ) : !openTarget ? (
-        <p className="mt-3 rounded-xl border border-[var(--border)] bg-[#0b120f] p-3 text-xs text-[var(--muted)]">
+        <p className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] p-3 text-xs text-[var(--muted)]">
           No upcoming over is open right now. Next run opens soon.
         </p>
       ) : (
@@ -136,12 +135,12 @@ export default function PredictionsPanel({ matchId, scorecard, latestBall = null
                   onClick={() => setBucket(b.id)}
                   className={`rounded-xl border px-2 py-2.5 text-center transition ${
                     selected
-                      ? "border-emerald-400 bg-emerald-500/18 text-white"
-                      : "border-[var(--border)] bg-[#0b120f] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-white"
+                      ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]"
+                      : "border-[var(--border)] bg-[var(--surface-sunken)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
                   }`}
                 >
                   <div className="font-mono text-xs font-bold">{b.label}</div>
-                  <div className="mt-0.5 text-[10px] opacity-80">{b.hint}</div>
+                  <div className="mt-0.5 text-[10px] opacity-85">{b.hint}</div>
                 </button>
               );
             })}
@@ -150,7 +149,7 @@ export default function PredictionsPanel({ matchId, scorecard, latestBall = null
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-[#04120c] transition hover:bg-emerald-400 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--on-primary)] transition hover:bg-[var(--primary-hover)] disabled:opacity-60"
           >
             {submitting ? (
               <>
@@ -167,12 +166,12 @@ export default function PredictionsPanel({ matchId, scorecard, latestBall = null
               role={feedback.kind === "err" ? "alert" : "status"}
               className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
                 feedback.kind === "ok"
-                  ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-200"
-                  : "border-amber-500/40 bg-amber-500/12 text-amber-200"
+                  ? "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-text)]"
+                  : "border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber-text)]"
               }`}
             >
               {feedback.kind === "ok" && (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
             </div>

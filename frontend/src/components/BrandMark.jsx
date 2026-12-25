@@ -22,7 +22,7 @@ export default function BrandMark({ className = "h-5 w-5" }) {
       <rect x="6.5" y="9" width="2.2" height="11.5" rx="1.1" fill="currentColor" />
       <rect x="10.9" y="9" width="2.2" height="11.5" rx="1.1" fill="currentColor" />
       <rect x="15.3" y="9" width="2.2" height="11.5" rx="1.1" fill="currentColor" />
-      <rect x="6" y="7.8" width="12" height="1.5" rx="0.75" fill="#fbbf24" />
+      <rect x="6" y="7.8" width="12" height="1.5" rx="0.75" fill="var(--live)" />
     </svg>
   );
 }

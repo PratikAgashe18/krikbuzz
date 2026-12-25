@@ -1,10 +1,16 @@
-const CACHE = "krikbuzz-v1";
+const CACHE = "krikbuzz-v2";
 
 // Only public data is stored. Anything that needs a login goes straight to the network.
 const PUBLIC_API = /^\/api\/matches(\/[^/]+\/scorecard)?$/;
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;

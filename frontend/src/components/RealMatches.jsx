@@ -25,7 +25,6 @@ function categorizeFeed(feed) {
       results: Array.isArray(feed.results) ? feed.results : []
     };
   }
-  // Fallback for legacy single-array payload.
   const all = Array.isArray(feed.matches) ? feed.matches : [];
   return {
     live: all.filter((m) => m.live || m.state === "LIVE"),
@@ -52,7 +51,6 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
 
   const buckets = categorizeFeed(feed);
 
-  // Pick the first non-empty tab on initial data load without overriding manual tab selection.
   useEffect(() => {
     if (!feed || userPickedTabRef.current) return;
     if (buckets.live.length > 0) setActiveTab("live");
@@ -93,11 +91,11 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
     >
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-emerald-400">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--primary-text)]">
             <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
             World Cricket
           </p>
-          <h2 id="world-cricket-heading" className="mt-1 text-xl font-bold tracking-tight text-white">
+          <h2 id="world-cricket-heading" className="mt-1 text-xl font-bold tracking-tight text-[var(--text)]">
             Real Matches
           </h2>
           <p className="mt-0.5 text-xs text-[var(--muted)]">
@@ -110,7 +108,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
           type="button"
           onClick={onRetry}
           disabled={loading}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-emerald-100 transition hover:border-emerald-500/40 hover:bg-[var(--surface-elevated)] disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary-border)] hover:bg-[var(--surface-elevated)] disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           Refresh
@@ -121,7 +119,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
       <div
         role="tablist"
         aria-label="Real match categories"
-        className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[#0b120f] p-1"
+        className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] p-1"
       >
         {TABS.map((tab, idx) => {
           const isSelected = activeTab === tab.id;
@@ -142,14 +140,16 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
                 isSelected
-                  ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40"
-                  : "text-[var(--muted)] hover:bg-white/5 hover:text-white"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
               }`}
             >
               <span className="truncate">{tab.label}</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                  isSelected ? "bg-emerald-500/25 text-emerald-100" : "bg-white/5 text-[var(--muted)]"
+                  isSelected
+                    ? "bg-[var(--on-primary)]/20 text-[var(--on-primary)]"
+                    : "bg-[var(--surface)] text-[var(--muted)]"
                 }`}
               >
                 {count}
@@ -163,9 +163,9 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
       {feed?.stale && errorMessage && totalCount > 0 && (
         <div
           role="status"
-          className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs text-amber-100"
+          className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3.5 py-2.5 text-xs text-[var(--amber-text)]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}
@@ -176,7 +176,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
         role="tabpanel"
         aria-labelledby={`tab-${activeTab}`}
         tabIndex={0}
-        className="mt-4 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+        className="mt-4 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
       >
         {loading && !feed ? (
           <div className="space-y-3" aria-label="Loading real matches">
@@ -190,28 +190,32 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
         ) : feed?.configured === false ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center">
             <Globe2 className="mx-auto h-7 w-7 text-[var(--muted)]" aria-hidden="true" />
-            <p className="mt-2.5 text-sm font-semibold text-white">Real match feed not configured</p>
+            <p className="mt-2.5 text-sm font-semibold text-[var(--text)]">Real match feed not configured</p>
             <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--muted)]">
-              Add a CricketData.org key in <code className="rounded bg-white/10 px-1 py-0.5 text-[11px] text-emerald-200">CRICKET_API_KEY</code> on the server to display Live, Upcoming, and Result fixtures. The simulated match above runs independently.
+              Add a CricketData.org key in{" "}
+              <code className="rounded bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--primary-text)]">
+                CRICKET_API_KEY
+              </code>{" "}
+              on the server to display Live, Upcoming, and Result fixtures. The simulated match above runs independently.
             </p>
           </div>
         ) : errorMessage && totalCount === 0 ? (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5 text-sm text-rose-100"
+            className="rounded-2xl border border-[var(--live-border)] bg-[var(--live-soft)] p-5 text-sm text-[var(--live-text)]"
           >
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="font-semibold">Unable to load real matches</p>
-                <p className="mt-1 text-xs text-rose-100/80">{errorMessage}</p>
-                <p className="mt-1 text-xs text-rose-100/70">
+                <p className="mt-1 text-xs opacity-90">{errorMessage}</p>
+                <p className="mt-1 text-xs opacity-80">
                   The simulated demo match above is unaffected and remains live.
                 </p>
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="mt-3 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-50 transition hover:bg-rose-500/30"
+                  className="mt-3 rounded-lg border border-[var(--live-border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--live-text)] transition hover:opacity-90"
                 >
                   Try again
                 </button>
@@ -227,7 +231,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
             ) : (
               <Globe2 className="mx-auto h-7 w-7 text-[var(--muted)]" aria-hidden="true" />
             )}
-            <p className="mt-2.5 text-sm font-semibold text-white">No {activeTab} matches</p>
+            <p className="mt-2.5 text-sm font-semibold text-[var(--text)]">No {activeTab} matches</p>
             <p className="mx-auto mt-1 max-w-md text-xs text-[var(--muted)]">{EMPTY_COPY[activeTab]}</p>
           </div>
         ) : (
@@ -237,10 +241,10 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
               const state = match.state || (match.live ? "LIVE" : activeTab.toUpperCase());
               const stateStyles =
                 state === "LIVE"
-                  ? "border-rose-500/35 bg-rose-500/15 text-rose-300"
+                  ? "border-[var(--live-border)] bg-[var(--live-soft)] text-[var(--live-text)]"
                   : state === "RESULT"
-                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                    : "border-sky-500/35 bg-sky-500/15 text-sky-300";
+                    ? "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-text)]"
+                    : "border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--primary-text)]";
               const istTime = formatIstTime(match.startTimeUtc, match.startTimeIst);
               const scores = Array.isArray(match.scores) ? match.scores : [];
 
@@ -255,12 +259,12 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${stateStyles}`}
                       >
                         {state === "LIVE" && (
-                          <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-rose-400" aria-hidden="true" />
+                          <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
                         )}
                         {state}
                       </span>
                       {match.matchType && (
-                        <span className="rounded-full border border-[var(--border)] bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        <span className="rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                           {match.matchType}
                         </span>
                       )}
@@ -272,7 +276,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
                     </span>
                   </div>
 
-                  <h3 className="mt-2.5 text-sm font-bold text-white sm:text-[15px]">
+                  <h3 className="mt-2.5 text-sm font-bold text-[var(--text)] sm:text-[15px]">
                     {match.name || teams.join(" vs ") || "Cricket Match"}
                   </h3>
 
@@ -282,15 +286,15 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
                       {teams.map((team, i) => (
                         <div
                           key={`${team}-${i}`}
-                          className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[#0b120f] px-3 py-2"
+                          className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2"
                         >
                           <span
                             aria-hidden="true"
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 font-mono text-[10px] font-bold text-emerald-300 ring-1 ring-emerald-500/25"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] font-mono text-[10px] font-bold text-[var(--primary-text)] ring-1 ring-[var(--primary-border)]"
                           >
                             {teamMonogram(team)}
                           </span>
-                          <span className="truncate text-xs font-semibold text-white sm:text-[13px]">
+                          <span className="truncate text-xs font-semibold text-[var(--text)] sm:text-[13px]">
                             {team}
                           </span>
                         </div>
@@ -300,14 +304,14 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
 
                   {/* Innings scores */}
                   {scores.length > 0 && (
-                    <div className="mt-2.5 space-y-1.5 rounded-xl border border-[var(--border)] bg-[#0b120f] px-3 py-2.5">
+                    <div className="mt-2.5 space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2.5">
                       {scores.map((score, i) => (
                         <div
                           key={`${score.inning}-${i}`}
                           className="flex items-center justify-between gap-3 text-xs"
                         >
                           <span className="truncate text-[var(--muted)]">{score.inning || `Innings ${i + 1}`}</span>
-                          <span className="shrink-0 font-mono font-bold tabular-nums text-white">
+                          <span className="shrink-0 font-mono font-bold tabular-nums text-[var(--text)]">
                             {score.runs}/{score.wickets}{" "}
                             <span className="font-normal text-[var(--muted)]">({score.overs} ov)</span>
                           </span>
@@ -319,7 +323,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
                   {/* Status + Venue */}
                   <div className="mt-3 space-y-1.5">
                     {match.status && (
-                      <p className="text-xs font-medium text-emerald-300">{match.status}</p>
+                      <p className="text-xs font-semibold text-[var(--primary-text)]">{match.status}</p>
                     )}
                     <p className="flex items-start gap-1.5 text-xs text-[var(--muted)]">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />

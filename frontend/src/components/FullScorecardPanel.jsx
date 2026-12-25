@@ -37,21 +37,21 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
             <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
               Innings {data.innings}
             </p>
-            <h2 id={headingId} className="truncate text-base font-bold text-white sm:text-lg">
+            <h2 id={headingId} className="truncate text-base font-bold text-[var(--text)] sm:text-lg">
               {data.battingTeam}
               <span className="ml-1.5 text-xs font-normal text-[var(--muted)]">
                 vs {data.bowlingTeam}
               </span>
             </h2>
           </div>
-          <span className="rounded-full border border-[var(--border)] bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+          <span className="rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
             Not started
           </span>
         </div>
 
-        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[#0b120f] px-4 py-8 text-center">
+        <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-sunken)] px-4 py-8 text-center">
           <Clock className="h-6 w-6 text-[var(--muted)]" aria-hidden="true" />
-          <p className="mt-2 text-sm font-semibold text-white">
+          <p className="mt-2 text-sm font-semibold text-[var(--text)]">
             Innings {data.innings} has not started yet
           </p>
           <p className="mt-1 max-w-sm text-xs text-[var(--muted)]">
@@ -73,26 +73,26 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border)] pb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-emerald-400">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--primary-text)]">
               Innings {data.innings}
             </p>
             {isLiveInnings && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-300">
-                <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--live-text)]">
+                <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
                 Batting
               </span>
             )}
           </div>
-          <h2 id={headingId} className="mt-0.5 truncate text-base font-bold text-white sm:text-lg">
+          <h2 id={headingId} className="mt-0.5 truncate text-base font-bold text-[var(--text)] sm:text-lg">
             {data.battingTeam}
           </h2>
           <p className="text-[11px] text-[var(--muted)]">vs {data.bowlingTeam}</p>
         </div>
 
         <div className="text-right font-mono tabular-nums">
-          <p className="text-xl font-extrabold text-white sm:text-2xl">
+          <p className="text-xl font-extrabold text-[var(--text)] sm:text-2xl">
             {data.runs}
-            <span className="text-emerald-400">/{data.wickets}</span>
+            <span className="text-[var(--primary-text)]">/{data.wickets}</span>
           </p>
           <p className="text-[11px] text-[var(--muted)]">
             {data.overs}/{oversLimit} ov · RR {Number(data.runRate || 0).toFixed(2)}
@@ -105,7 +105,7 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
         <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
           Batting
         </h3>
-        <div className="kb-scroll overflow-x-auto rounded-xl border border-[var(--border)] bg-[#0b120f]">
+        <div className="kb-scroll overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)]">
           <table className="w-full table-auto text-left text-xs">
             <thead className="border-b border-[var(--border)] text-[10px] uppercase tracking-wider text-[var(--muted)]">
               <tr>
@@ -117,21 +117,21 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                 <th className="py-2 pl-1.5 pr-2.5 text-right font-medium sm:pr-3">SR</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]/60">
+            <tbody className="divide-y divide-[var(--border)]">
               {data.batters.map((batter) => (
-                <tr key={batter.name} className="align-top text-white">
+                <tr key={batter.name} className="align-top text-[var(--text)]">
                   <td className="min-w-[112px] py-2 pl-2.5 pr-1 sm:pl-3">
                     <p className="truncate font-semibold leading-tight">
                       {batter.name}
                       {batter.onStrike && (
-                        <span className="ml-1 text-emerald-400" aria-label="On strike">
+                        <span className="ml-1 font-bold text-[var(--primary-text)]" aria-label="On strike">
                           *
                         </span>
                       )}
                     </p>
                     <p
                       className={`mt-0.5 text-[10px] leading-tight ${
-                        batter.out ? "text-[var(--muted)]" : "text-emerald-300/90"
+                        batter.out ? "text-[var(--muted)]" : "font-medium text-[var(--primary-text)]"
                       }`}
                     >
                       {batter.dismissal || (batter.out ? "out" : "not out")}
@@ -143,10 +143,10 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                   <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--muted)] sm:px-2">
                     {batter.ballsFaced}
                   </td>
-                  <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--muted)] sm:px-2">
+                  <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--four-text)] sm:px-2">
                     {batter.fours}
                   </td>
-                  <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--muted)] sm:px-2">
+                  <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--six-text)] sm:px-2">
                     {batter.sixes}
                   </td>
                   <td className="py-2 pl-1.5 pr-2.5 text-right font-mono tabular-nums text-[var(--muted)] sm:pr-3">
@@ -155,21 +155,21 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot className="divide-y divide-[var(--border)]/80 border-t border-[var(--border)] bg-[#0f1814]/80">
+            <tfoot className="divide-y divide-[var(--border)] border-t border-[var(--border-strong)] bg-[var(--surface-elevated)]">
               <tr>
                 <td colSpan={4} className="py-2 pl-2.5 pr-1 text-[11px] text-[var(--muted)] sm:pl-3">
-                  <span className="font-semibold text-white">Extras</span>{" "}
+                  <span className="font-semibold text-[var(--text)]">Extras</span>{" "}
                   <span>({formatExtrasDetail(data.extras)})</span>
                 </td>
                 <td
                   colSpan={2}
-                  className="py-2 pl-1 pr-2.5 text-right font-mono text-xs font-bold tabular-nums text-white sm:pr-3"
+                  className="py-2 pl-1 pr-2.5 text-right font-mono text-xs font-bold tabular-nums text-[var(--text)] sm:pr-3"
                 >
                   {data.extras?.total ?? 0}
                 </td>
               </tr>
               <tr>
-                <td colSpan={3} className="py-2.5 pl-2.5 pr-1 text-xs font-bold text-white sm:pl-3">
+                <td colSpan={3} className="py-2.5 pl-2.5 pr-1 text-xs font-bold text-[var(--text)] sm:pl-3">
                   Total
                   <span className="ml-1.5 font-mono text-[11px] font-normal text-[var(--muted)]">
                     ({data.overs} ov, RR {Number(data.runRate || 0).toFixed(2)})
@@ -177,7 +177,7 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                 </td>
                 <td
                   colSpan={3}
-                  className="py-2.5 pl-1 pr-2.5 text-right font-mono text-sm font-extrabold tabular-nums text-emerald-300 sm:pr-3"
+                  className="py-2.5 pl-1 pr-2.5 text-right font-mono text-sm font-extrabold tabular-nums text-[var(--primary-text)] sm:pr-3"
                 >
                   {data.runs}/{data.wickets}
                 </td>
@@ -188,9 +188,9 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
 
         {/* Yet to bat (only shown when roster is known) */}
         {Array.isArray(data.yetToBat) && data.yetToBat.length > 0 && (
-          <div className="mt-2.5 rounded-xl border border-[var(--border)] bg-[#0b120f] px-3 py-2.5 text-xs">
+          <div className="mt-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2.5 text-xs">
             <span className="font-semibold text-[var(--muted)]">Yet to bat: </span>
-            <span className="text-white/90">{data.yetToBat.join(", ")}</span>
+            <span className="text-[var(--text)]">{data.yetToBat.join(", ")}</span>
           </div>
         )}
       </div>
@@ -200,7 +200,7 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
         <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
           Bowling
         </h3>
-        <div className="kb-scroll overflow-x-auto rounded-xl border border-[var(--border)] bg-[#0b120f]">
+        <div className="kb-scroll overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)]">
           <table className="w-full table-auto text-left text-xs">
             <thead className="border-b border-[var(--border)] text-[10px] uppercase tracking-wider text-[var(--muted)]">
               <tr>
@@ -212,9 +212,9 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                 <th className="py-2 pl-1.5 pr-2.5 text-right font-medium sm:pr-3">Econ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]/60">
+            <tbody className="divide-y divide-[var(--border)]">
               {data.bowlers.map((bowler) => (
-                <tr key={bowler.name} className="text-white">
+                <tr key={bowler.name} className="text-[var(--text)]">
                   <td className="min-w-[112px] truncate py-2 pl-2.5 pr-1 font-semibold sm:pl-3">
                     {bowler.name}
                   </td>
@@ -227,7 +227,7 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
                   <td className="px-1.5 py-2 text-right font-mono tabular-nums text-[var(--muted)] sm:px-2">
                     {bowler.runsConceded}
                   </td>
-                  <td className="px-1.5 py-2 text-right font-mono font-bold tabular-nums text-emerald-300 sm:px-2">
+                  <td className="px-1.5 py-2 text-right font-mono font-bold tabular-nums text-[var(--live-text)] sm:px-2">
                     {bowler.wickets}
                   </td>
                   <td className="py-2 pl-1.5 pr-2.5 text-right font-mono tabular-nums text-[var(--muted)] sm:pr-3">
@@ -250,15 +250,15 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
             {data.fallOfWickets.map((fow) => (
               <li
                 key={`${fow.wicketNumber}-${fow.over}-${fow.batter}`}
-                className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-xl border border-[var(--border)] bg-[#0b120f] px-2.5 py-1.5 text-xs"
+                className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-xs"
               >
-                <span className="font-mono font-bold tabular-nums text-rose-300">
+                <span className="font-mono font-bold tabular-nums text-[var(--live-text)]">
                   {fow.wicketNumber}-{fow.score}
                 </span>
                 <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">
                   ({fow.over})
                 </span>
-                <span className="truncate font-medium text-white">{fow.batter}</span>
+                <span className="truncate font-medium text-[var(--text)]">{fow.batter}</span>
                 {fow.wicketType && (
                   <span className="text-[10px] lowercase text-[var(--muted)]">
                     · {fow.wicketType}
@@ -268,7 +268,7 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
             ))}
           </ol>
         ) : (
-          <p className="rounded-xl border border-[var(--border)] bg-[#0b120f] px-3 py-2.5 text-xs text-[var(--muted)]">
+          <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2.5 text-xs text-[var(--muted)]">
             No wickets fallen yet.
           </p>
         )}
@@ -302,14 +302,14 @@ export default function FullScorecardPanel({ fullScorecard, loading, error, onRe
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5 text-center text-sm text-rose-100"
+        className="rounded-2xl border border-[var(--live-border)] bg-[var(--live-soft)] p-5 text-center text-sm text-[var(--live-text)]"
       >
         <p className="font-semibold">Unable to load full scorecard</p>
-        <p className="mt-1 text-xs text-rose-100/80">{error}</p>
+        <p className="mt-1 text-xs opacity-90">{error}</p>
         <button
           type="button"
           onClick={onRetry}
-          className="mt-3 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-50 hover:bg-rose-500/30"
+          className="mt-3 rounded-lg border border-[var(--live-border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--live-text)] hover:opacity-90"
         >
           Retry
         </button>
@@ -332,7 +332,7 @@ export default function FullScorecardPanel({ fullScorecard, loading, error, onRe
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] transition hover:border-emerald-500/40 hover:text-white"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] transition hover:border-[var(--primary-border)] hover:text-[var(--text)]"
         >
           <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           Refresh scorecard

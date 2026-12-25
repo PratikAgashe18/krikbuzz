@@ -14,17 +14,17 @@ export default function EventFlashBanner({ event }) {
 
   const meta = {
     FOUR: {
-      box: "border-sky-400/50 bg-sky-500/20 text-sky-100",
+      box: "border-[var(--four-border)] bg-[var(--four-soft)] text-[var(--four-text)]",
       icon: Sparkles,
       text: "FOUR! Boundary hit"
     },
     SIX: {
-      box: "border-violet-400/50 bg-violet-500/20 text-violet-100",
+      box: "border-[var(--six-border)] bg-[var(--six-soft)] text-[var(--six-text)]",
       icon: Flame,
       text: "SIX! Maximum"
     },
     WICKET: {
-      box: "border-rose-400/55 bg-rose-500/20 text-rose-100",
+      box: "border-[var(--live-border)] bg-[var(--live-soft)] text-[var(--live-text)]",
       icon: AlertTriangle,
       text: "WICKET! Out"
     }

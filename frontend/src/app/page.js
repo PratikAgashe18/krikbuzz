@@ -71,10 +71,10 @@ export default function HomePage() {
   const otherMatches = demoMatch ? matches.filter((m) => m.id !== demoMatch.id) : [];
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <a
         href="#main-content"
-        className="sr-only z-50 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-[#04120c] focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--on-primary)] focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to main content
       </a>
@@ -93,34 +93,35 @@ export default function HomePage() {
           ) : error && !demoMatch ? (
             <div
               role="alert"
-              className="rounded-3xl border border-rose-500/35 bg-rose-500/10 p-6 text-sm text-rose-100"
+              className="rounded-3xl border border-[var(--live-border)] bg-[var(--live-soft)] p-6 text-sm text-[var(--live-text)]"
             >
               <p className="font-semibold">Simulated match unavailable</p>
-              <p className="mt-1 text-xs text-rose-100/80">{error}</p>
+              <p className="mt-1 text-xs opacity-90">{error}</p>
               <button
                 type="button"
                 onClick={fetchMatches}
-                className="mt-3 rounded-lg bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-50 hover:bg-rose-500/30"
+                className="mt-3 rounded-lg border border-[var(--live-border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--live-text)] hover:opacity-90"
               >
                 Retry
               </button>
             </div>
           ) : demoMatch ? (
             <SpotlightCard
-              spotlightColor="rgba(16, 185, 129, 0.26)"
-              intensity={0.18}
-              borderGlow={0.55}
-              className="rounded-3xl border border-[var(--border-strong)] bg-[linear-gradient(145deg,#10201a_0%,#0b1310_58%,#131811_100%)] p-5 sm:p-7"
+              spotlightColor="var(--spotlight)"
+              intensity={0.9}
+              borderGlow={0.65}
+              style={{ "--spotlight-card-surface": "transparent", backgroundImage: "var(--hero-bg)" }}
+              className="rounded-3xl border border-[var(--border)] p-5 sm:p-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--amber-text)]">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     Simulated Match
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
                     {demoMatch.status === "LIVE" && (
-                      <span className="kb-live-dot h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                      <span className="kb-live-dot h-2 w-2 rounded-full bg-[var(--live)]" aria-hidden="true" />
                     )}
                     {demoMatch.status}
                   </span>
@@ -134,7 +135,7 @@ export default function HomePage() {
                 <div className="min-w-0">
                   <h1
                     id="featured-demo-heading"
-                    className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl"
+                    className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl"
                   >
                     {demoMatch.title}
                   </h1>
@@ -144,20 +145,20 @@ export default function HomePage() {
 
                   {/* Two-team scoreboard */}
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[#080f0c]/90 px-4 py-3.5">
+                    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-4 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-500/35"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] font-mono text-xs font-extrabold text-[var(--primary-text)] ring-1 ring-[var(--primary-border)]"
                         >
                           {teamMonogram(demoMatch.teamA)}
                         </span>
-                        <span className="truncate text-sm font-bold text-white sm:text-base">
+                        <span className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
                           {demoMatch.teamA}
                         </span>
                       </div>
                       <div className="shrink-0 text-right font-mono tabular-nums">
-                        <p className="text-lg font-extrabold text-emerald-300 sm:text-xl">
+                        <p className="text-lg font-extrabold text-[var(--primary-text)] sm:text-xl">
                           {demoMatch.innings1Runs}/{demoMatch.innings1Wickets}
                         </p>
                         <p className="text-[11px] text-[var(--muted)]">
@@ -166,22 +167,22 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[#080f0c]/90 px-4 py-3.5">
+                    <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-4 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 font-mono text-xs font-extrabold text-amber-200 ring-1 ring-amber-400/35"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--amber-soft)] font-mono text-xs font-extrabold text-[var(--amber-text)] ring-1 ring-[var(--amber-border)]"
                         >
                           {teamMonogram(demoMatch.teamB)}
                         </span>
-                        <span className="truncate text-sm font-bold text-white sm:text-base">
+                        <span className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
                           {demoMatch.teamB}
                         </span>
                       </div>
                       <div className="shrink-0 text-right font-mono tabular-nums">
                         {demoMatch.innings === 2 || demoMatch.innings2Balls > 0 ? (
                           <>
-                            <p className="text-lg font-extrabold text-white sm:text-xl">
+                            <p className="text-lg font-extrabold text-[var(--text)] sm:text-xl">
                               {demoMatch.innings2Runs}/{demoMatch.innings2Wickets}
                             </p>
                             <p className="text-[11px] text-[var(--muted)]">
@@ -198,29 +199,29 @@ export default function HomePage() {
                   {/* Feature badges */}
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[var(--muted)]">
                     <span className="inline-flex items-center gap-1.5">
-                      <Bot className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <Bot className="h-3.5 w-3.5 text-[var(--six-text)]" aria-hidden="true" />
                       AI commentary &amp; Ask the Match
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                      <Trophy className="h-3.5 w-3.5 text-[var(--amber-text)]" aria-hidden="true" />
                       Over predictions
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <MessageSquare className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                      <MessageSquare className="h-3.5 w-3.5 text-[var(--four-text)]" aria-hidden="true" />
                       Moderated fan chat
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-col items-stretch gap-2 sm:flex-row lg:flex-col lg:items-end">
-                  <div className="rounded-xl border border-[var(--border)] bg-[#080f0c]/80 px-3.5 py-2 text-center text-xs text-emerald-200 lg:text-right">
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-sunken)] px-3.5 py-2 text-center text-xs font-medium text-[var(--text)] lg:text-right">
                     {demoMatch.target
                       ? `Target: ${demoMatch.target} runs`
                       : `Innings ${demoMatch.innings} in progress`}
                   </div>
                   <Link
                     href={demoMatch.id === "demo" ? "/matches/demo/" : `/match/?id=${encodeURIComponent(demoMatch.id)}`}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-[#04120c] shadow-[0_12px_30px_-10px_rgba(16,185,129,0.55)] transition hover:bg-emerald-400"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-3 text-sm font-bold text-[var(--on-primary)] transition hover:bg-[var(--primary-hover)]"
                   >
                     Enter match centre
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -231,7 +232,7 @@ export default function HomePage() {
           ) : (
             <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center">
               <Activity className="mx-auto h-7 w-7 text-[var(--muted)]" aria-hidden="true" />
-              <h1 id="featured-demo-heading" className="mt-2 text-lg font-bold text-white">
+              <h1 id="featured-demo-heading" className="mt-2 text-lg font-bold text-[var(--text)]">
                 No simulated match available
               </h1>
               <p className="mt-1 text-xs text-[var(--muted)]">Check back shortly or refresh the page.</p>
@@ -246,15 +247,15 @@ export default function HomePage() {
               <Link
                 key={m.id}
                 href={`/match/?id=${encodeURIComponent(m.id)}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-emerald-500/40"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--primary-border)]"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-white">{m.title}</p>
+                  <p className="truncate text-sm font-bold text-[var(--text)]">{m.title}</p>
                   <p className="mt-0.5 text-xs text-[var(--muted)]">
                     {m.status} · {m.oversLimit} overs
                   </p>
                 </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
               </Link>
             ))}
           </section>
@@ -272,9 +273,9 @@ export default function HomePage() {
         </div>
       </main>
 
-      <footer className="mt-10 border-t border-[var(--border)] bg-[#070b09]">
+      <footer className="mt-10 border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-5 text-xs text-[var(--muted)] sm:px-5">
-          <p className="font-medium text-white/80">Krikbuzz Live — original real-time cricket centre</p>
+          <p className="font-medium text-[var(--text)]">Krikbuzz Live — original real-time cricket centre</p>
           <p>Demo match is simulated locally · World scores via CricketData.org</p>
         </div>
       </footer>

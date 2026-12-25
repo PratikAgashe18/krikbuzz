@@ -13,7 +13,7 @@ export default function OfflineSupport() {
         .getEntriesByType("resource")
         .map((entry) => entry.name)
         .filter((name) => name.startsWith(`${location.origin}/_next/static/`));
-      const cache = await caches.open("krikbuzz-v1");
+      const cache = await caches.open("krikbuzz-v2");
       await cache.addAll([...loaded, location.pathname, "/api/matches/demo/scorecard"]);
     }
     setUp().catch(() => {});

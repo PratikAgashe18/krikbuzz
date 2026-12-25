@@ -71,7 +71,7 @@ const SpotlightCard = ({
   const edgeRef = useRef(null);
   const wakeRef = useRef(null);
   const palette = THEMES[theme] ?? THEMES.dark;
-  const color = spotlightColor ?? palette.light;
+  const color = spotlightColor ?? "var(--spotlight)";
   const form = SHAPES.includes(shape) ? shape : 'circle';
   const settings = {
     shape: form,
@@ -270,9 +270,9 @@ const SpotlightCard = ({
       ref={rootRef}
       className={`${CARD}${className ? ` ${className}` : ''}`}
       style={{
-        '--spotlight-card-surface': palette.surface,
-        '--spotlight-card-border': palette.border,
-        '--spotlight-card-shadow': palette.shadow,
+        '--spotlight-card-surface': 'var(--surface)',
+        '--spotlight-card-border': 'var(--border)',
+        '--spotlight-card-shadow': 'var(--card-shadow)',
         ...style
       }}
       {...rest}>

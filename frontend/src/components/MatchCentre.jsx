@@ -327,14 +327,14 @@ export default function MatchCentre({ matchId }) {
   }, [bootstrap]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <AppHeader showBackToMatches />
 
       <main className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] transition hover:bg-white/5 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-sunken)] hover:text-[var(--text)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             All matches
@@ -342,7 +342,7 @@ export default function MatchCentre({ matchId }) {
           <button
             type="button"
             onClick={bootstrap}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] transition hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] transition hover:border-[var(--primary-border)] hover:text-[var(--text)]"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             Sync
@@ -353,7 +353,7 @@ export default function MatchCentre({ matchId }) {
           <div
             role="status"
             aria-live="polite"
-            className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/12 px-3 py-2 text-xs text-amber-200"
+            className="mb-3 flex items-center gap-2 rounded-xl border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-2 text-xs text-[var(--amber-text)]"
           >
             <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
             Connection lost — reconnecting with automatic replay from ball #{lastSeqRef.current}…
@@ -373,15 +373,15 @@ export default function MatchCentre({ matchId }) {
         {!loading && error && (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 text-center text-sm text-rose-200"
+            className="rounded-2xl border border-[var(--live-border)] bg-[var(--live-soft)] p-6 text-center text-sm text-[var(--live-text)]"
           >
-            <AlertCircle className="mx-auto h-6 w-6 text-rose-400" aria-hidden="true" />
+            <AlertCircle className="mx-auto h-6 w-6" aria-hidden="true" />
             <p className="mt-2 font-semibold">Unable to load match</p>
-            <p className="mt-1 text-xs text-rose-200/80">{error}</p>
+            <p className="mt-1 text-xs opacity-90">{error}</p>
             <button
               type="button"
               onClick={bootstrap}
-              className="mt-4 rounded-lg bg-rose-500/20 px-4 py-1.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+              className="mt-4 rounded-lg border border-[var(--live-border)] bg-[var(--surface)] px-4 py-1.5 text-xs font-semibold text-[var(--live-text)] hover:opacity-90"
             >
               Retry
             </button>
@@ -438,8 +438,8 @@ export default function MatchCentre({ matchId }) {
                     }}
                     className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
                       selected
-                        ? "bg-emerald-500 text-[#04120c]"
-                        : "text-[var(--muted)] hover:bg-white/5 hover:text-white"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "text-[var(--muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text)]"
                     }`}
                   >
                     {t.label}
@@ -490,8 +490,8 @@ export default function MatchCentre({ matchId }) {
                     }}
                     className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:flex-1 sm:text-xs ${
                       selected
-                        ? "bg-emerald-500 text-[#04120c]"
-                        : "text-[var(--muted)] hover:text-white"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "text-[var(--muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {t.label}

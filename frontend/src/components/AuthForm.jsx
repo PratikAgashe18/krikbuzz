@@ -57,17 +57,17 @@ export default function AuthForm({ mode }) {
   return (
     <main className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-md flex-col justify-center px-4 py-10">
       <SpotlightCard
-        spotlightColor="rgba(16, 185, 129, 0.28)"
-        intensity={0.2}
-        borderGlow={0.55}
+        spotlightColor="var(--spotlight)"
+        intensity={0.9}
+        borderGlow={0.65}
         className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7"
       >
         <div className="mb-6">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary-text)]">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {isSignup ? "Create fan account" : "Welcome back"}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
             {isSignup ? "Join Krikbuzz Live" : "Sign in to Krikbuzz Live"}
           </h1>
           <p className="mt-1.5 text-sm text-[var(--muted)]">
@@ -80,7 +80,7 @@ export default function AuthForm({ mode }) {
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {isSignup && (
             <div>
-              <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-emerald-100">
+              <label htmlFor="auth-name" className="mb-1.5 block text-xs font-medium text-[var(--text)]">
                 Display name
               </label>
               <input
@@ -93,13 +93,13 @@ export default function AuthForm({ mode }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Virat Fan"
-                className="w-full rounded-xl border border-[var(--border-strong)] bg-[#0b120f] px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d776c] transition focus:border-emerald-400"
+                className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--placeholder)] transition focus:border-[var(--primary)]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-emerald-100">
+            <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-[var(--text)]">
               Email address
             </label>
             <input
@@ -111,12 +111,12 @@ export default function AuthForm({ mode }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@example.com"
-              className="w-full rounded-xl border border-[var(--border-strong)] bg-[#0b120f] px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d776c] transition focus:border-emerald-400"
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--placeholder)] transition focus:border-[var(--primary)]"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-emerald-100">
+            <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-[var(--text)]">
               Password
             </label>
             <input
@@ -129,14 +129,14 @@ export default function AuthForm({ mode }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={isSignup ? "At least 8 characters" : "Enter your password"}
-              className="w-full rounded-xl border border-[var(--border-strong)] bg-[#0b120f] px-3.5 py-2.5 text-sm text-white placeholder:text-[#5d776c] transition focus:border-emerald-400"
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--placeholder)] transition focus:border-[var(--primary)]"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-500/40 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200"
+              className="rounded-xl border border-[var(--live-border)] bg-[var(--live-soft)] px-3.5 py-2.5 text-xs text-[var(--live-text)]"
             >
               {error}
             </div>
@@ -145,7 +145,7 @@ export default function AuthForm({ mode }) {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-[#04120c] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--on-primary)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <>
@@ -165,7 +165,7 @@ export default function AuthForm({ mode }) {
           {isSignup ? "Already have an account? " : "New to Krikbuzz Live? "}
           <Link
             href={isSignup ? "/login" : "/signup"}
-            className="font-semibold text-emerald-400 underline-offset-4 hover:underline"
+            className="font-semibold text-[var(--primary-text)] underline-offset-4 hover:underline"
           >
             {isSignup ? "Sign in" : "Create one"}
           </Link>
