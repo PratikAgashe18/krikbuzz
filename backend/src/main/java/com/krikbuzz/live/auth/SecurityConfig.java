@@ -48,6 +48,7 @@ public class SecurityConfig {
                                 "/api/matches",
                                 "/api/matches/{id}/balls",
                                 "/api/matches/{id}/scorecard",
+                                "/api/matches/{id}/full-scorecard",
                                 "/api/matches/{id}/leaderboard",
                                 "/api/matches/{id}/chat",
                                 "/api/matches/{id}/commentary",

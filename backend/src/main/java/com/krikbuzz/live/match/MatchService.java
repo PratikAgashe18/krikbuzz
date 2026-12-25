@@ -2,6 +2,7 @@ package com.krikbuzz.live.match;
 
 import com.krikbuzz.live.match.MatchDtos.BallDto;
 import com.krikbuzz.live.match.MatchDtos.BallsResponse;
+import com.krikbuzz.live.match.MatchDtos.FullScorecardDto;
 import com.krikbuzz.live.match.MatchDtos.MatchSummaryDto;
 import com.krikbuzz.live.match.MatchDtos.ScorecardDto;
 import org.springframework.http.HttpStatus;
@@ -51,5 +52,14 @@ public class MatchService {
         List<BallEntity> currentRunBalls = ballRepository.findByMatchIdAndRunIdOrderBySeqAsc(
                 match.getId(), match.getCurrentRunId());
         return ScorecardCalculator.calculate(match, currentRunBalls);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public FullScorecardDto getFullScorecard(String matchId) {
+        MatchEntity match = matchRepository.findById(matchId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found: " + matchId));
+        List<BallEntity> currentRunBalls = ballRepository.findByMatchIdAndRunIdOrderBySeqAsc(
+                match.getId(), match.getCurrentRunId());
+        return ScorecardCalculator.calculateFull(match, currentRunBalls);
     }
 }

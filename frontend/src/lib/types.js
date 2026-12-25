@@ -93,6 +93,64 @@
  * @property {{runs:number,wickets:number,legalBalls:number,overs:string}|null} innings1
  * @property {number} lastSeq
  *
+ * @typedef {Object} FullBatterDto
+ * @property {string} name
+ * @property {number} runs
+ * @property {number} ballsFaced
+ * @property {number} fours
+ * @property {number} sixes
+ * @property {number} strikeRate
+ * @property {boolean} out
+ * @property {boolean} onStrike
+ * @property {string} dismissal
+ *
+ * @typedef {Object} FullBowlerDto
+ * @property {string} name
+ * @property {string} overs
+ * @property {number} legalBalls
+ * @property {number} maidens
+ * @property {number} runsConceded
+ * @property {number} wickets
+ * @property {number} economy
+ *
+ * @typedef {Object} FallOfWicketDto
+ * @property {number} wicketNumber
+ * @property {number} score
+ * @property {string} over
+ * @property {string} batter
+ * @property {string|null} wicketType
+ *
+ * @typedef {Object} FullInningsDto
+ * @property {number} innings
+ * @property {boolean} started
+ * @property {string} battingTeam
+ * @property {string} bowlingTeam
+ * @property {number} runs
+ * @property {number} wickets
+ * @property {number} legalBalls
+ * @property {string} overs
+ * @property {number} runRate
+ * @property {{total:number,wides:number,noBalls:number,byes:number,legByes:number}} extras
+ * @property {FullBatterDto[]} batters
+ * @property {string[]} yetToBat
+ * @property {FullBowlerDto[]} bowlers
+ * @property {FallOfWicketDto[]} fallOfWickets
+ *
+ * @typedef {Object} FullScorecardDto
+ * @property {string} matchId
+ * @property {string} title
+ * @property {string} teamA
+ * @property {string} teamB
+ * @property {string} runId
+ * @property {number} runNumber
+ * @property {string} status
+ * @property {number} oversLimit
+ * @property {number} activeInnings
+ * @property {number|null} target
+ * @property {number} lastSeq
+ * @property {FullInningsDto} innings1
+ * @property {FullInningsDto} innings2
+ *
  * @typedef {Object} CommentaryEvent
  * @property {"commentary"} type
  * @property {string} matchId

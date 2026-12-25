@@ -1,6 +1,7 @@
 package com.krikbuzz.live.match;
 
 import com.krikbuzz.live.match.MatchDtos.BallsResponse;
+import com.krikbuzz.live.match.MatchDtos.FullScorecardDto;
 import com.krikbuzz.live.match.MatchDtos.MatchSummaryDto;
 import com.krikbuzz.live.match.MatchDtos.ScorecardDto;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,5 +38,10 @@ public class MatchController {
     @GetMapping("/{id}/scorecard")
     public ScorecardDto getScorecard(@PathVariable String id) {
         return matchService.getScorecard(id);
+    }
+
+    @GetMapping("/{id}/full-scorecard")
+    public FullScorecardDto getFullScorecard(@PathVariable String id) {
+        return matchService.getFullScorecard(id);
     }
 }

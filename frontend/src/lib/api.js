@@ -88,6 +88,10 @@ export const api = {
   getScorecard: (matchId) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/scorecard`),
 
+  /** @returns {Promise<import("./types").FullScorecardDto>} */
+  getFullScorecard: (matchId) =>
+    apiRequest(`/api/matches/${encodeURIComponent(matchId)}/full-scorecard`),
+
   /** @returns {Promise<{balls: import("./types").BallDto[]}>} */
   getBallsSince: (matchId, since = 0) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/balls?since=${encodeURIComponent(since)}`),

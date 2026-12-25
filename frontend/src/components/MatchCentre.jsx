@@ -7,6 +7,7 @@ import AppHeader from "@/components/AppHeader";
 import AskMatchPanel from "@/components/AskMatchPanel";
 import BallFeedPanel from "@/components/BallFeedPanel";
 import ChatPanel from "@/components/ChatPanel";
+import FullScorecardPanel from "@/components/FullScorecardPanel";
 import InningsSummaryPanel from "@/components/InningsSummaryPanel";
 import LeaderboardPanel from "@/components/LeaderboardPanel";
 import PredictionsPanel from "@/components/PredictionsPanel";
@@ -17,9 +18,15 @@ import { connectMatchStream } from "@/lib/ws";
 
 const MOBILE_TABS = [
   { id: "live", label: "Live" },
+  { id: "scorecard", label: "Scorecard" },
   { id: "predict", label: "Predict" },
   { id: "chat", label: "Chat" },
   { id: "ask", label: "Ask AI" }
+];
+
+const DESKTOP_TABS = [
+  { id: "live", label: "Match Centre" },
+  { id: "scorecard", label: "Scorecard" }
 ];
 
 /**
@@ -32,6 +39,9 @@ const MOBILE_TABS = [
 export default function MatchCentre({ matchId }) {
   const [user, setUser] = useState(null);
   const [scorecard, setScorecard] = useState(null);
+  const [fullScorecard, setFullScorecard] = useState(null);
+  const [fullScorecardLoading, setFullScorecardLoading] = useState(false);
+  const [fullScorecardError, setFullScorecardError] = useState("");
   const [balls, setBalls] = useState([]);
   const [commentaryMap, setCommentaryMap] = useState({});
   const [leaderboard, setLeaderboard] = useState([]);
@@ -42,7 +52,10 @@ export default function MatchCentre({ matchId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("live");
+  const [desktopView, setDesktopView] = useState("live");
   const [isDesktop, setIsDesktop] = useState(true);
+  const desktopTabRefs = useRef({});
+  const mobileTabRefs = useRef({});
 
   const streamRef = useRef(null);
   const flashTimerRef = useRef(null);
@@ -80,11 +93,36 @@ export default function MatchCentre({ matchId }) {
     };
   }, []);
 
+  const refreshFullScorecard = useCallback(async (showSpinner = false) => {
+    if (showSpinner) {
+      setFullScorecardLoading(true);
+      setFullScorecardError("");
+    }
+    try {
+      const fsc = await api.getFullScorecard(matchId);
+      setFullScorecard(fsc);
+      setFullScorecardError("");
+    } catch (err) {
+      if (showSpinner) {
+        setFullScorecardError(err?.message || "Could not load full scorecard.");
+      }
+    } finally {
+      if (showSpinner) setFullScorecardLoading(false);
+    }
+  }, [matchId]);
+
   const refreshScorecard = useCallback(async () => {
     try {
-      const sc = await api.getScorecard(matchId);
+      const [sc, fsc] = await Promise.all([
+        api.getScorecard(matchId),
+        api.getFullScorecard(matchId).catch(() => null)
+      ]);
       syncRunId(sc.runId);
       setScorecard(sc);
+      if (fsc) {
+        setFullScorecard(fsc);
+        setFullScorecardError("");
+      }
       if (typeof sc.lastSeq === "number" && sc.lastSeq > lastSeqRef.current) {
         lastSeqRef.current = sc.lastSeq;
       }
@@ -225,15 +263,20 @@ export default function MatchCentre({ matchId }) {
       const anchorSeq = Number(sc.lastSeq) || 0;
       lastSeqRef.current = anchorSeq;
 
-      // 2. Fetch recent balls, commentary, chat history, leaderboard, and innings summaries in parallel.
+      // 2. Fetch recent balls, commentary, chat history, leaderboard, summaries, and full scorecard in parallel.
       const historySince = Math.max(0, anchorSeq - 30);
-      const [ballsRes, commentaryRes, chatRes, lbRes, sumRes] = await Promise.all([
+      const [ballsRes, commentaryRes, chatRes, lbRes, sumRes, fullScRes] = await Promise.all([
         api.getBallsSince(matchId, historySince).catch(() => ({ balls: [] })),
         api.getCommentarySince(matchId, historySince, 60).catch(() => ({ commentary: [] })),
         api.getChatHistory(matchId, 50).catch(() => ({ messages: [] })),
         api.getLeaderboard(matchId).catch(() => ({ entries: [] })),
-        api.getSummaries(matchId).catch(() => ({ summaries: [] }))
+        api.getSummaries(matchId).catch(() => ({ summaries: [] })),
+        api.getFullScorecard(matchId).catch(() => null)
       ]);
+      if (fullScRes) {
+        setFullScorecard(fullScRes);
+        setFullScorecardError("");
+      }
 
       const loadedBalls = Array.isArray(ballsRes?.balls) ? [...ballsRes.balls].reverse() : [];
       setBalls(loadedBalls.slice(0, 60));
@@ -353,22 +396,99 @@ export default function MatchCentre({ matchId }) {
               flashEvent={flashEvent}
             />
 
+            {/* Desktop view toggle (visible >= lg) */}
+            <div
+              role="tablist"
+              aria-label="Desktop match views"
+              className="hidden gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 lg:inline-flex"
+            >
+              {DESKTOP_TABS.map((t, idx) => {
+                const selected = desktopView === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    ref={(el) => {
+                      desktopTabRefs.current[t.id] = el;
+                    }}
+                    id={`desktop-tab-${t.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => {
+                      setDesktopView(t.id);
+                      if (t.id === "scorecard" && !fullScorecard) {
+                        refreshFullScorecard(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      let next = null;
+                      if (e.key === "ArrowRight") next = (idx + 1) % DESKTOP_TABS.length;
+                      else if (e.key === "ArrowLeft") next = (idx - 1 + DESKTOP_TABS.length) % DESKTOP_TABS.length;
+                      else if (e.key === "Home") next = 0;
+                      else if (e.key === "End") next = DESKTOP_TABS.length - 1;
+                      if (next === null) return;
+                      e.preventDefault();
+                      const target = DESKTOP_TABS[next];
+                      setDesktopView(target.id);
+                      if (target.id === "scorecard" && !fullScorecard) {
+                        refreshFullScorecard(true);
+                      }
+                      desktopTabRefs.current[target.id]?.focus();
+                    }}
+                    className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                      selected
+                        ? "bg-emerald-500 text-[#04120c]"
+                        : "text-[var(--muted)] hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Mobile-first section tabs (visible < lg) */}
             <div
               role="tablist"
               aria-label="Match centre sections"
-              className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 lg:hidden"
+              className="kb-scroll flex gap-1 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 lg:hidden"
             >
-              {MOBILE_TABS.map((t) => {
+              {MOBILE_TABS.map((t, idx) => {
                 const selected = activeTab === t.id;
                 return (
                   <button
                     key={t.id}
+                    ref={(el) => {
+                      mobileTabRefs.current[t.id] = el;
+                    }}
+                    id={`mobile-tab-${t.id}`}
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => setActiveTab(t.id)}
-                    className={`rounded-lg px-2 py-2 text-xs font-semibold transition ${
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => {
+                      setActiveTab(t.id);
+                      if (t.id === "scorecard" && !fullScorecard) {
+                        refreshFullScorecard(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      let next = null;
+                      if (e.key === "ArrowRight") next = (idx + 1) % MOBILE_TABS.length;
+                      else if (e.key === "ArrowLeft") next = (idx - 1 + MOBILE_TABS.length) % MOBILE_TABS.length;
+                      else if (e.key === "Home") next = 0;
+                      else if (e.key === "End") next = MOBILE_TABS.length - 1;
+                      if (next === null) return;
+                      e.preventDefault();
+                      const target = MOBILE_TABS[next];
+                      setActiveTab(target.id);
+                      if (target.id === "scorecard" && !fullScorecard) {
+                        refreshFullScorecard(true);
+                      }
+                      mobileTabRefs.current[target.id]?.focus();
+                    }}
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:flex-1 sm:text-xs ${
                       selected
                         ? "bg-emerald-500 text-[#04120c]"
                         : "text-[var(--muted)] hover:text-white"
@@ -380,14 +500,24 @@ export default function MatchCentre({ matchId }) {
               })}
             </div>
 
+            {/* Full Scorecard view (mobile Scorecard tab OR desktop Scorecard tab) */}
+            {(isDesktop ? desktopView === "scorecard" : activeTab === "scorecard") && (
+              <FullScorecardPanel
+                fullScorecard={fullScorecard}
+                loading={fullScorecardLoading}
+                error={fullScorecardError}
+                onRetry={() => refreshFullScorecard(true)}
+              />
+            )}
+
             {/* Responsive layout: single tab on mobile, 2-column dashboard on desktop */}
-            <div className="grid gap-4 lg:grid-cols-12">
+            <div className={`grid gap-4 lg:grid-cols-12 ${desktopView === "scorecard" ? "lg:hidden" : ""}`}>
               <div className={`space-y-4 lg:col-span-7 ${activeTab === "live" ? "block" : "hidden lg:block"}`}>
                 <InningsSummaryPanel summaries={summaries} />
                 <BallFeedPanel
                   balls={balls}
                   commentaryMap={commentaryMap}
-                  visible={isDesktop || activeTab === "live"}
+                  visible={isDesktop ? desktopView === "live" : activeTab === "live"}
                 />
               </div>
 
@@ -402,7 +532,7 @@ export default function MatchCentre({ matchId }) {
                   <LeaderboardPanel
                     entries={leaderboard}
                     currentUserId={user?.id}
-                    visible={isDesktop || activeTab === "predict"}
+                    visible={isDesktop ? desktopView === "live" : activeTab === "predict"}
                   />
                 </div>
 

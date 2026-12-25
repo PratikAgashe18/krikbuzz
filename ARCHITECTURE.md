@@ -106,6 +106,11 @@ erDiagram
 - Server-side cache TTL is **40 minutes** (≤ 72 calls/day) with a hard UTC-day cap of **90 calls/day** and automatic sync against CricketData.org's `info.hitsToday` / `info.hitsLimit` (leaving a safety margin below 100/day). The API key is never logged or serialized.
 - Existing response fields (`configured`, `updatedAt`, `matches`, and per-match `id`, `name`, `status`, `venue`, `live`, `scores`) remain intact; extended fields add `live`, `upcoming`, `results`, `stale`, `error`, `cacheMinutes`, `state`, `matchType`, `teams`, `startTimeUtc`, and `startTimeIst`.
 
+### Full Scorecard Endpoint (`GET /api/matches/{id}/full-scorecard`)
+- Public read-only endpoint (`REPEATABLE_READ`) leaving `GET /api/matches/{id}/scorecard` untouched.
+- Reuses `ScorecardCalculator`'s shared per-innings computation (`computeInnings`) for both innings: batting (`R`, `B`, `4s`, `6s`, `SR`, honest stored dismissal label or `not out` / `out` — never inventing catcher/fielder details), `yetToBat` (only when roster is known, i.e., demo match), extras breakdown (`w`, `nb`, `b`, `lb`), total/overs/run rate, bowling (`O`, `M`, `R`, `W`, `Econ`), and fall of wickets (`wicketNumber`, `score`, `over`, `batter`, stored `wicketType`).
+- Maidens require a completed 6-legal-ball over by a single bowler with 0 bowler-charged runs (wides and no-balls spoil a maiden; byes, leg-byes, and wickets do not). Before innings 2 begins, `innings2.started` is `false` with empty lists.
+
 ---
 
 ## Live Deployment & Load Tests (Singapore, `asia-southeast1-eqsg3a`)

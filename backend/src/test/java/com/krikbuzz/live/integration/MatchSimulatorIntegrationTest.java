@@ -125,6 +125,8 @@ class MatchSimulatorIntegrationTest {
                 .andExpect(jsonPath("$.status").value(404));
         mockMvc.perform(get("/api/matches/missing/scorecard")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+        mockMvc.perform(get("/api/matches/missing/full-scorecard")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
         mockMvc.perform(get("/api/matches/demo/balls?since=abc")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
         mockMvc.perform(get("/api/matches/demo/balls?since=-1")).andExpect(status().isBadRequest())
@@ -174,6 +176,26 @@ class MatchSimulatorIntegrationTest {
             sumRuns += b.get("runsBat").asInt() + b.get("extras").asInt();
         }
         assertThat(sc.get("runs").asInt()).isEqualTo(sumRuns);
+
+        // Full scorecard endpoint: public, innings1 matches scorecard, innings2 not started yet
+        MvcResult fscRes = mockMvc.perform(get("/api/matches/demo/full-scorecard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastSeq").value(4))
+                .andExpect(jsonPath("$.innings1.started").value(true))
+                .andExpect(jsonPath("$.innings1.runs").value(sumRuns))
+                .andExpect(jsonPath("$.innings1.batters").isArray())
+                .andExpect(jsonPath("$.innings1.bowlers").isArray())
+                .andExpect(jsonPath("$.innings1.fallOfWickets").isArray())
+                .andExpect(jsonPath("$.innings2.started").value(false))
+                .andExpect(jsonPath("$.innings2.batters.length()").value(0))
+                .andReturn();
+        JsonNode fsc = objectMapper.readTree(fscRes.getResponse().getContentAsString());
+        JsonNode inn1 = fsc.get("innings1");
+        int batterRuns = 0;
+        for (JsonNode b : inn1.get("batters")) {
+            batterRuns += b.get("runs").asInt();
+        }
+        assertThat(batterRuns + inn1.get("extras").get("total").asInt()).isEqualTo(inn1.get("runs").asInt());
     }
 
     @Test

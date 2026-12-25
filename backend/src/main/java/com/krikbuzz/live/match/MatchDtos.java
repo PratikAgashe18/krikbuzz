@@ -165,4 +165,72 @@ public final class MatchDtos {
             long lastSeq
     ) {
     }
+
+    public record FullBatterDto(
+            String name,
+            int runs,
+            int ballsFaced,
+            int fours,
+            int sixes,
+            double strikeRate,
+            boolean out,
+            boolean onStrike,
+            String dismissal
+    ) {
+    }
+
+    public record FullBowlerDto(
+            String name,
+            String overs,
+            int legalBalls,
+            int maidens,
+            int runsConceded,
+            int wickets,
+            double economy
+    ) {
+    }
+
+    public record FallOfWicketDto(
+            int wicketNumber,
+            int score,
+            String over,
+            String batter,
+            String wicketType
+    ) {
+    }
+
+    public record FullInningsDto(
+            int innings,
+            boolean started,
+            String battingTeam,
+            String bowlingTeam,
+            int runs,
+            int wickets,
+            int legalBalls,
+            String overs,
+            double runRate,
+            ExtrasDto extras,
+            List<FullBatterDto> batters,
+            List<String> yetToBat,
+            List<FullBowlerDto> bowlers,
+            List<FallOfWicketDto> fallOfWickets
+    ) {
+    }
+
+    public record FullScorecardDto(
+            String matchId,
+            String title,
+            String teamA,
+            String teamB,
+            UUID runId,
+            long runNumber,
+            String status,
+            int oversLimit,
+            int activeInnings,
+            Integer target,
+            long lastSeq,
+            FullInningsDto innings1,
+            FullInningsDto innings2
+    ) {
+    }
 }
