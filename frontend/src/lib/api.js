@@ -81,6 +81,9 @@ export const api = {
   /** @returns {Promise<{matches?: import("./types").MatchSummaryDto[]}|import("./types").MatchSummaryDto[]>} */
   getMatches: () => apiRequest("/api/matches"),
 
+  /** @returns {Promise<{configured: boolean, updatedAt: string|null, matches: any[], live?: any[], upcoming?: any[], results?: any[], stale?: boolean, error?: string|null, cacheMinutes?: number}>} */
+  getExternalMatches: () => apiRequest("/api/external/matches"),
+
   /** @returns {Promise<import("./types").ScorecardDto>} */
   getScorecard: (matchId) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/scorecard`),

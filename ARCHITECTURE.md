@@ -100,6 +100,12 @@ erDiagram
 - `GET /api/matches/{id}/commentary?since=<seq>&limit=60` (public): returns `{"commentary": [{"seq", "text"}]}` ascending where `commentary IS NOT NULL` (`since >= 0`, `limit` `1..200`). Keeps `GET /api/matches/{id}/balls` fields unchanged.
 - `MatchCentre.jsx` fetches both on `bootstrap()` alongside `balls`, `leaderboard`, and `summaries`, seeding `seenChatIdsRef` and merging `commentaryMap` to prevent duplicates with live WebSocket events. It also reloads `GET /api/matches/{id}/chat?limit=50` on reconnect (`reconnecting` → `live`), merging chronologically by `id` with no duplicates.
 
+### External Real-Match Feed (`GET /api/external/matches`)
+- Fetches exclusively from CricketData.org (`v1/currentMatches` + `v1/matches`), merging by match ID (keeping fresher `score[]`/`status` from `currentMatches` and filling missing `venue`/`teams`/`dateTimeGMT` from `matches`).
+- Classifies each match as `LIVE`, `UPCOMING`, or `RESULT` (`matchEnded` → `RESULT`, `matchStarted` → `LIVE`, otherwise `UPCOMING`), formats start times in `Asia/Kolkata` (`IST`), and never invents matches.
+- Server-side cache TTL is **40 minutes** (≤ 72 calls/day) with a hard UTC-day cap of **90 calls/day** and automatic sync against CricketData.org's `info.hitsToday` / `info.hitsLimit` (leaving a safety margin below 100/day). The API key is never logged or serialized.
+- Existing response fields (`configured`, `updatedAt`, `matches`, and per-match `id`, `name`, `status`, `venue`, `live`, `scores`) remain intact; extended fields add `live`, `upcoming`, `results`, `stale`, `error`, `cacheMinutes`, `state`, `matchType`, `teams`, `startTimeUtc`, and `startTimeIst`.
+
 ---
 
 ## Live Deployment & Load Tests (Singapore, `asia-southeast1-eqsg3a`)
