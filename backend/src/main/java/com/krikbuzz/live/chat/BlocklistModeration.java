@@ -23,7 +23,7 @@ public final class BlocklistModeration {
             "madarchod", "mc", "bhenchod", "behenchod", "bc", "chutiya", "chutiye",
             "harami", "kamina", "kamine", "gandu", "bhosdike", "bsdk", "lodu",
             "randi", "kutte", "kutta", "sala", "suar", "ullu ka pattha", "bakwas mat kar",
-            "dafa ho ja", "ghatiya aadmi", "mar jao", "mar ja", "nikal yahan se"
+            "dafa ho ja", "ghatiya aadmi", "nikal yahan se"
     );
 
     private static final List<String> DEVANAGARI_TERMS = List.of(

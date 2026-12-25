@@ -84,6 +84,8 @@ class LlmAndModerationUnitTest {
         assertThat(BlocklistModeration.isAbusive("That partnership just disappeared under pressure")).isFalse();
         assertThat(BlocklistModeration.isAbusive("Aaj dho dalo bhai, maza aa gaya!")).isFalse();
         assertThat(BlocklistModeration.isAbusive("Is ball pe six mar bhai!")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("chakka mar jao")).isFalse();
+        assertThat(BlocklistModeration.isAbusive("ek aur six mar ja bhai")).isFalse();
         assertThat(BlocklistModeration.isAbusive("Kya match chal raha hai, dosto!")).isFalse();
     }
 
