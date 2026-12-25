@@ -2,6 +2,7 @@
 
 import CountUp from "@/components/CountUp";
 import EventFlashBanner from "@/components/EventFlashBanner";
+import TeamBadge from "@/components/TeamBadge";
 
 /**
  * Live scoreboard panel with instant aria-live updates and non-blocking CountUp.
@@ -47,14 +48,17 @@ export default function ScoreboardPanel({ scorecard, wsStatus, flashEvent }) {
       className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-            {scorecard.title} · Run #{scorecard.runNumber}
-          </p>
-          <h1 className="truncate text-lg font-bold text-[var(--text)] sm:text-xl">
-            {battingTeam}{" "}
-            <span className="text-sm font-normal text-[var(--muted)]">vs {bowlingTeam}</span>
-          </h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <TeamBadge name={battingTeam} size="md" />
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {scorecard.title} · Run #{scorecard.runNumber}
+            </p>
+            <h1 className="truncate text-lg font-bold text-[var(--text)] sm:text-xl">
+              {battingTeam}{" "}
+              <span className="text-sm font-normal text-[var(--muted)]">vs {bowlingTeam}</span>
+            </h1>
+          </div>
         </div>
         <span
           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusMeta.badge}`}

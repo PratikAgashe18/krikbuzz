@@ -96,6 +96,18 @@ export function extractTeams(match) {
 }
 
 /**
+ * Returns the local static logo path for known demo teams, or null when unavailable.
+ * @param {string} name
+ * @returns {string|null}
+ */
+export function teamLogoSrc(name) {
+  const key = String(name || "").trim().toLowerCase();
+  if (key === "mumbai mavericks") return "/mumbai-mavericks.png";
+  if (key === "bengaluru blazers") return "/bengaluru-blazers.jpg";
+  return null;
+}
+
+/**
  * Builds a short uppercase monogram (2–3 letters) from a team name.
  * @param {string} name
  * @returns {string}

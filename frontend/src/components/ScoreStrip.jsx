@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import TeamBadge from "@/components/TeamBadge";
 import { extractTeams, formatIstTime, formatOvers } from "@/lib/utils";
 
 /**
@@ -77,7 +78,10 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
               {demoMatch ? (
                 <div className="mt-2 space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-[var(--text)]">{demoMatch.teamA}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <TeamBadge name={demoMatch.teamA} size="xs" />
+                      <span className="truncate font-semibold text-[var(--text)]">{demoMatch.teamA}</span>
+                    </span>
                     <span className="shrink-0 font-mono font-bold tabular-nums text-[var(--primary-text)]">
                       {demoMatch.innings1Runs}/{demoMatch.innings1Wickets}{" "}
                       <span className="text-[10px] font-normal text-[var(--muted)]">
@@ -86,7 +90,10 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-[var(--text)]">{demoMatch.teamB}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <TeamBadge name={demoMatch.teamB} size="xs" />
+                      <span className="truncate font-semibold text-[var(--text)]">{demoMatch.teamB}</span>
+                    </span>
                     <span className="shrink-0 font-mono font-bold tabular-nums text-[var(--text)]">
                       {demoMatch.innings === 2 || demoMatch.innings2Balls > 0 ? (
                         <>

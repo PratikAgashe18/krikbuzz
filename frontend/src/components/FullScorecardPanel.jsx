@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, RefreshCw } from "lucide-react";
+import TeamBadge from "@/components/TeamBadge";
 
 /**
  * Formats an extras breakdown concisely strictly from stored ball counts.
@@ -33,16 +34,19 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
         className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
-              Innings {data.innings}
-            </p>
-            <h2 id={headingId} className="truncate text-base font-bold text-[var(--text)] sm:text-lg">
-              {data.battingTeam}
-              <span className="ml-1.5 text-xs font-normal text-[var(--muted)]">
-                vs {data.bowlingTeam}
-              </span>
-            </h2>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <TeamBadge name={data.battingTeam} size="sm" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
+                Innings {data.innings}
+              </p>
+              <h2 id={headingId} className="truncate text-base font-bold text-[var(--text)] sm:text-lg">
+                {data.battingTeam}
+                <span className="ml-1.5 text-xs font-normal text-[var(--muted)]">
+                  vs {data.bowlingTeam}
+                </span>
+              </h2>
+            </div>
           </div>
           <span className="rounded-full border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
             Not started
@@ -71,22 +75,25 @@ function InningsSection({ data, oversLimit, target, isLiveInnings }) {
     >
       {/* Innings header */}
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border)] pb-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--primary-text)]">
-              Innings {data.innings}
-            </p>
-            {isLiveInnings && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--live-text)]">
-                <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
-                Batting
-              </span>
-            )}
+        <div className="flex min-w-0 items-center gap-3">
+          <TeamBadge name={data.battingTeam} size="sm" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-[var(--primary-text)]">
+                Innings {data.innings}
+              </p>
+              {isLiveInnings && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--live-text)]">
+                  <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
+                  Batting
+                </span>
+              )}
+            </div>
+            <h2 id={headingId} className="mt-0.5 truncate text-base font-bold text-[var(--text)] sm:text-lg">
+              {data.battingTeam}
+            </h2>
+            <p className="text-[11px] text-[var(--muted)]">vs {data.bowlingTeam}</p>
           </div>
-          <h2 id={headingId} className="mt-0.5 truncate text-base font-bold text-[var(--text)] sm:text-lg">
-            {data.battingTeam}
-          </h2>
-          <p className="text-[11px] text-[var(--muted)]">vs {data.bowlingTeam}</p>
         </div>
 
         <div className="text-right font-mono tabular-nums">

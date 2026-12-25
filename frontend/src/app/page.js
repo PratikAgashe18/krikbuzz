@@ -8,8 +8,9 @@ import HomeLeaderboardCard from "@/components/HomeLeaderboardCard";
 import RealMatches from "@/components/RealMatches";
 import ScoreStrip from "@/components/ScoreStrip";
 import SpotlightCard from "@/components/SpotlightCard";
+import TeamBadge from "@/components/TeamBadge";
 import { api } from "@/lib/api";
-import { formatOvers, teamMonogram } from "@/lib/utils";
+import { formatOvers } from "@/lib/utils";
 
 /**
  * Home page for Krikbuzz Live:
@@ -144,12 +145,7 @@ export default function HomePage() {
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
                     <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-4 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] font-mono text-xs font-extrabold text-[var(--primary-text)] ring-1 ring-[var(--primary-border)]"
-                        >
-                          {teamMonogram(demoMatch.teamA)}
-                        </span>
+                        <TeamBadge name={demoMatch.teamA} size="lg" />
                         <span className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
                           {demoMatch.teamA}
                         </span>
@@ -166,12 +162,7 @@ export default function HomePage() {
 
                     <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-sunken)] px-4 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--amber-soft)] font-mono text-xs font-extrabold text-[var(--amber-text)] ring-1 ring-[var(--amber-border)]"
-                        >
-                          {teamMonogram(demoMatch.teamB)}
-                        </span>
+                        <TeamBadge name={demoMatch.teamB} size="lg" />
                         <span className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
                           {demoMatch.teamB}
                         </span>
