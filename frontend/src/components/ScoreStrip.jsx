@@ -66,7 +66,7 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--amber-text)] ring-1 ring-[var(--amber-border)]">
                   <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                  Simulated
+                  Simulated match
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
                   <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
@@ -177,13 +177,11 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
                 href="#world-cricket"
                 className="flex w-[228px] shrink-0 snap-start flex-col justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2.5 text-xs transition hover:border-[var(--primary-border)]"
               >
-                <p className="font-semibold text-[var(--text)]">World cricket feed</p>
+                <p className="font-semibold text-[var(--text)]">Live scores</p>
                 <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-                  {realFeed?.configured === false
-                    ? "Connect CRICKET_API_KEY to show live fixtures."
-                    : realFeed?.error
-                      ? "External feed unavailable. View details below."
-                      : "No real matches listed right now."}
+                  {realFeed?.configured === false || realFeed?.error
+                    ? "Live scores are unavailable right now"
+                    : "No matches listed right now."}
                 </p>
               </a>
             )}

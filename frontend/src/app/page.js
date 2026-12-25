@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowRight, Bot, MessageSquare, Sparkles, Trophy } from "lucide-react";
+import { Activity, ArrowRight, Sparkles } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
 import HomeLeaderboardCard from "@/components/HomeLeaderboardCard";
 import RealMatches from "@/components/RealMatches";
@@ -117,7 +117,7 @@ export default function HomePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--amber-text)]">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Simulated Match
+                    Simulated match
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
                     {demoMatch.status === "LIVE" && (
@@ -139,9 +139,6 @@ export default function HomePage() {
                   >
                     {demoMatch.title}
                   </h1>
-                  <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
-                    Automated ball-by-ball simulation running continuously in our stadium engine — always live even if external cricket APIs are offline or unconfigured.
-                  </p>
 
                   {/* Two-team scoreboard */}
                   <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -194,22 +191,6 @@ export default function HomePage() {
                         )}
                       </div>
                     </div>
-                  </div>
-
-                  {/* Feature badges */}
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-[var(--muted)]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Bot className="h-3.5 w-3.5 text-[var(--six-text)]" aria-hidden="true" />
-                      AI commentary &amp; Ask the Match
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Trophy className="h-3.5 w-3.5 text-[var(--amber-text)]" aria-hidden="true" />
-                      Over predictions
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MessageSquare className="h-3.5 w-3.5 text-[var(--four-text)]" aria-hidden="true" />
-                      Moderated fan chat
-                    </span>
                   </div>
                 </div>
 
@@ -272,13 +253,6 @@ export default function HomePage() {
           <HomeLeaderboardCard />
         </div>
       </main>
-
-      <footer className="mt-10 border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-5 text-xs text-[var(--muted)] sm:px-5">
-          <p className="font-medium text-[var(--text)]">Krikbuzz Live — original real-time cricket centre</p>
-          <p>Demo match is simulated locally · World scores via CricketData.org</p>
-        </div>
-      </footer>
     </div>
   );
 }

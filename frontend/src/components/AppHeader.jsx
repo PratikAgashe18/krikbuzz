@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LogOut, User } from "lucide-react";
-import BrandMark from "@/components/BrandMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { clearAuth, loadAuth } from "@/lib/auth";
 
@@ -41,14 +40,15 @@ export default function AppHeader({ showBackToMatches = false }) {
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-base font-bold tracking-tight text-[var(--text)] transition hover:opacity-90"
+            className="flex min-w-0 shrink-0 items-center rounded-lg py-1 transition hover:opacity-90"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-[var(--primary-border)]">
-              <BrandMark className="h-5 w-5" />
-            </span>
-            <span className="truncate whitespace-nowrap text-[15px] sm:text-base">
-              Krikbuzz <span className="text-[var(--primary-text)]">Live</span>
-            </span>
+            <img
+              src="/krikbuzz-logo.png"
+              alt="Krikbuzz"
+              width={108}
+              height={36}
+              className="h-7 w-auto sm:h-9"
+            />
           </Link>
           {showBackToMatches ? (
             <Link

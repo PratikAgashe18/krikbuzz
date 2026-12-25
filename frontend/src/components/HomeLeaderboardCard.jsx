@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import LeaderboardPanel from "@/components/LeaderboardPanel";
 import { api } from "@/lib/api";
 import { loadAuth } from "@/lib/auth";
@@ -53,15 +53,9 @@ export default function HomeLeaderboardCard() {
   return (
     <aside aria-labelledby="demo-leaderboard-heading" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-[var(--amber-text)]">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            Simulated Match
-          </p>
-          <h2 id="demo-leaderboard-heading" className="mt-0.5 text-lg font-bold text-[var(--text)]">
-            Demo Leaderboard
-          </h2>
-        </div>
+        <h2 id="demo-leaderboard-heading" className="min-w-0 text-lg font-bold text-[var(--text)]">
+          Demo Leaderboard
+        </h2>
         <button
           type="button"
           onClick={fetchLeaderboard}
@@ -96,18 +90,13 @@ export default function HomeLeaderboardCard() {
         <LeaderboardPanel entries={entries} currentUserId={currentUserId} visible={true} />
       )}
 
-      <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <p className="text-xs leading-relaxed text-[var(--muted)]">
-          Scores are earned from over predictions in the simulated demo match only. No emails or real-money wagers are used.
-        </p>
-        <Link
-          href="/matches/demo/"
-          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--primary-text)] ring-1 ring-[var(--primary-border)] transition hover:opacity-90"
-        >
-          Call the next over
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
+      <Link
+        href="/matches/demo/"
+        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--primary-soft)] px-3 py-2.5 text-xs font-semibold text-[var(--primary-text)] ring-1 ring-[var(--primary-border)] transition hover:opacity-90"
+      >
+        Call the next over
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+      </Link>
     </aside>
   );
 }

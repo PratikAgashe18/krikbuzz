@@ -98,10 +98,12 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
           <h2 id="world-cricket-heading" className="mt-1 text-xl font-bold tracking-tight text-[var(--text)]">
             Real Matches
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--muted)]">
-            Source: CricketData.org · cached every {cacheMinutes} min
-            {updatedLabel ? ` · updated ${updatedLabel}` : ""}
-          </p>
+          {totalCount > 0 && (
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              Source: CricketData.org · cached every {cacheMinutes} min
+              {updatedLabel ? ` · updated ${updatedLabel}` : ""}
+            </p>
+          )}
         </div>
 
         <button
@@ -190,13 +192,8 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
         ) : feed?.configured === false ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center">
             <Globe2 className="mx-auto h-7 w-7 text-[var(--muted)]" aria-hidden="true" />
-            <p className="mt-2.5 text-sm font-semibold text-[var(--text)]">Real match feed not configured</p>
-            <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--muted)]">
-              Add a CricketData.org key in{" "}
-              <code className="rounded bg-[var(--surface-sunken)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--primary-text)]">
-                CRICKET_API_KEY
-              </code>{" "}
-              on the server to display Live, Upcoming, and Result fixtures. The simulated match above runs independently.
+            <p className="mt-2.5 text-sm font-semibold text-[var(--text)]">
+              Live scores are unavailable right now
             </p>
           </div>
         ) : errorMessage && totalCount === 0 ? (
@@ -207,11 +204,7 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="font-semibold">Unable to load real matches</p>
-                <p className="mt-1 text-xs opacity-90">{errorMessage}</p>
-                <p className="mt-1 text-xs opacity-80">
-                  The simulated demo match above is unaffected and remains live.
-                </p>
+                <p className="font-semibold">Live scores are unavailable right now</p>
                 <button
                   type="button"
                   onClick={onRetry}

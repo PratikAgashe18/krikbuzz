@@ -63,18 +63,20 @@ export default function AuthForm({ mode }) {
         className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7"
       >
         <div className="mb-6">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary-text)]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {isSignup ? "Create fan account" : "Welcome back"}
-          </div>
+          {isSignup && (
+            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary-text)]">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Create fan account
+            </div>
+          )}
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
             {isSignup ? "Join Krikbuzz Live" : "Sign in to Krikbuzz Live"}
           </h1>
-          <p className="mt-1.5 text-sm text-[var(--muted)]">
-            {isSignup
-              ? "Predict overs, climb the live leaderboard, chat, and ask the match AI."
-              : "Pick up your predictions, chat, and live match Q&A."}
-          </p>
+          {isSignup && (
+            <p className="mt-1.5 text-sm text-[var(--muted)]">
+              Predict overs, climb the live leaderboard, chat, and ask the match AI.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
