@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowRight, Sparkles } from "lucide-react";
+import { Activity, ArrowRight } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
 import HomeLeaderboardCard from "@/components/HomeLeaderboardCard";
 import RealMatches from "@/components/RealMatches";
@@ -96,7 +96,7 @@ export default function HomePage() {
               role="alert"
               className="rounded-3xl border border-[var(--live-border)] bg-[var(--live-soft)] p-6 text-sm text-[var(--live-text)]"
             >
-              <p className="font-semibold">Simulated match unavailable</p>
+              <p className="font-semibold">Match unavailable</p>
               <p className="mt-1 text-xs opacity-90">{error}</p>
               <button
                 type="button"
@@ -115,20 +115,14 @@ export default function HomePage() {
               className="rounded-3xl border border-[var(--border)] p-5 sm:p-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--amber-text)]">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Simulated match
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
-                    {demoMatch.status === "LIVE" && (
-                      <span className="kb-live-dot h-2 w-2 rounded-full bg-[var(--live)]" aria-hidden="true" />
-                    )}
-                    {demoMatch.status}
-                  </span>
-                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--live-border)] bg-[var(--live-soft)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
+                  {demoMatch.status === "LIVE" && (
+                    <span className="kb-live-dot h-2 w-2 rounded-full bg-[var(--live)]" aria-hidden="true" />
+                  )}
+                  {demoMatch.status}
+                </span>
                 <span className="text-xs font-medium text-[var(--muted)]">
-                  {demoMatch.oversLimit} overs · Demo run #{demoMatch.runNumber}
+                  {demoMatch.oversLimit} overs
                 </span>
               </div>
 
@@ -205,7 +199,7 @@ export default function HomePage() {
             <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center">
               <Activity className="mx-auto h-7 w-7 text-[var(--muted)]" aria-hidden="true" />
               <h1 id="featured-demo-heading" className="mt-2 text-lg font-bold text-[var(--text)]">
-                No simulated match available
+                No match available
               </h1>
               <p className="mt-1 text-xs text-[var(--muted)]">Check back shortly or refresh the page.</p>
             </div>

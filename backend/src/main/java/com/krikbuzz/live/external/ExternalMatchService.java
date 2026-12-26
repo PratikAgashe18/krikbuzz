@@ -43,6 +43,7 @@ public class ExternalMatchService {
     static final Duration DEFAULT_CACHE_FOR = Duration.ofMinutes(40);
     static final int DEFAULT_MAX_DAILY_CALLS = 90;
     static final int MAX_PER_STATE = 12;
+    static final Duration UNSTARTED_STALE_AFTER = Duration.ofHours(12);
     private static final int QUOTA_SAFETY_MARGIN = 5;
 
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
@@ -170,14 +171,14 @@ public class ExternalMatchService {
         boolean currentFailed = false;
         boolean scheduleFailed = false;
 
-        currentList = fetchEndpoint("currentMatches");
+        currentList = fetchEndpoint("currentMatches", now);
         if (currentList == null) {
             currentFailed = true;
         }
 
         // Check cap again before making the second call.
         if (callsToday < Math.min(maxDailyCalls, Math.max(0, providerLimit - QUOTA_SAFETY_MARGIN))) {
-            scheduleList = fetchEndpoint("matches");
+            scheduleList = fetchEndpoint("matches", now);
             if (scheduleList == null) {
                 scheduleFailed = true;
             }
@@ -225,7 +226,7 @@ public class ExternalMatchService {
         return cached;
     }
 
-    private List<Match> fetchEndpoint(String endpoint) {
+    private List<Match> fetchEndpoint(String endpoint, Instant now) {
         callsToday++;
         try {
             String encodedKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
@@ -238,7 +239,7 @@ public class ExternalMatchService {
             JsonNode root = mapper.readTree(response.body());
             updateQuotaFromInfo(root.path("info"));
             if (response.statusCode() == 200 && "success".equals(root.path("status").asString(""))) {
-                return parse(root);
+                return parse(root, now);
             }
             log.warn("CricketData {} refused the request, HTTP {}", endpoint, response.statusCode());
             return null;
@@ -292,6 +293,10 @@ public class ExternalMatchService {
     }
 
     static List<Match> parse(JsonNode root) {
+        return parse(root, Instant.now());
+    }
+
+    static List<Match> parse(JsonNode root, Instant now) {
         List<Match> matches = new ArrayList<>();
         JsonNode data = root.path("data");
         if (!data.isArray()) {
@@ -309,16 +314,22 @@ public class ExternalMatchService {
             }
             boolean matchStarted = item.path("matchStarted").asBoolean(false);
             boolean matchEnded = item.path("matchEnded").asBoolean(false);
-            String state = resolveState(matchStarted, matchEnded);
-            boolean live = "LIVE".equals(state);
-
+            String status = item.path("status").asString("").trim();
             String startTimeUtc = normalizeUtcIso(item.path("dateTimeGMT").asString(""));
+            Instant startInstant = parseInstantOrNull(startTimeUtc);
+
+            String state = resolveState(matchStarted, matchEnded, status, scores.isEmpty(), startInstant, now);
+            if (state == null) {
+                // Skip stale unstarted fixtures (e.g. "Tbc vs Tbc" days in the past with no scores).
+                continue;
+            }
+            boolean live = "LIVE".equals(state);
             String startTimeIst = formatIst(startTimeUtc);
 
             matches.add(new Match(
                     item.path("id").asString("").trim(),
                     item.path("name").asString("").trim(),
-                    item.path("status").asString("").trim(),
+                    status,
                     item.path("venue").asString("").trim(),
                     live,
                     List.copyOf(scores),
@@ -395,14 +406,41 @@ public class ExternalMatchService {
                 .toList();
     }
 
-    private static String resolveState(boolean matchStarted, boolean matchEnded) {
+    private static String resolveState(
+            boolean matchStarted,
+            boolean matchEnded,
+            String status,
+            boolean noScores,
+            Instant startInstant,
+            Instant now
+    ) {
         if (matchEnded) {
             return "RESULT";
         }
-        if (matchStarted) {
-            return "LIVE";
+        boolean unstartedStatus = looksUnstarted(status);
+        boolean staleWithoutScores = noScores
+                && startInstant != null
+                && Duration.between(startInstant, now).compareTo(UNSTARTED_STALE_AFTER) > 0;
+
+        if (unstartedStatus) {
+            return staleWithoutScores ? null : "UPCOMING";
         }
-        return "UPCOMING";
+        if (matchStarted) {
+            return staleWithoutScores ? null : "LIVE";
+        }
+        return staleWithoutScores ? null : "UPCOMING";
+    }
+
+    private static boolean looksUnstarted(String status) {
+        if (status == null || status.isBlank()) {
+            return false;
+        }
+        String s = status.toLowerCase(Locale.ROOT);
+        return s.contains("match starts at")
+                || s.contains("match not started")
+                || s.contains("not started")
+                || s.contains("yet to start")
+                || s.startsWith("starts at ");
     }
 
     private static List<String> extractTeams(JsonNode item) {

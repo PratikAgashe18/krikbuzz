@@ -345,7 +345,13 @@ class AiUnitTest {
         assertThat(extras.templateAnswer()).contains("Extras total 1").contains("wides: 1");
 
         QueryResult lastOver = MatchStatsQueryService.execute(QueryType.LAST_OVER, null, match, balls);
-        assertThat(lastOver.templateAnswer()).contains("Over 1").contains("Omkar Pawar").contains("14 runs").contains("1 wicket");
+        assertThat(lastOver.templateAnswer())
+                .contains("in progress")
+                .contains("Over 1")
+                .contains("Omkar Pawar")
+                .contains("4 legal balls")
+                .contains("14 team runs")
+                .contains("1 wicket");
 
         QueryResult target = MatchStatsQueryService.execute(QueryType.TARGET, null, match, balls);
         assertThat(target.templateAnswer()).contains("No target is set yet");

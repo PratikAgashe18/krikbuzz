@@ -45,8 +45,19 @@ public final class MatchStatsQueryService {
             Map<String, Object> facts,
             Set<String> allowedNumbers,
             Set<String> allowedNames,
-            Set<String> requiredNames
+            Set<String> requiredNames,
+            boolean useTemplateOnly
     ) {
+        public QueryResult(
+                QueryType queryType,
+                String templateAnswer,
+                Map<String, Object> facts,
+                Set<String> allowedNumbers,
+                Set<String> allowedNames,
+                Set<String> requiredNames
+        ) {
+            this(queryType, templateAnswer, facts, allowedNumbers, allowedNames, requiredNames, false);
+        }
     }
 
     public record InningsStatsResult(
@@ -148,30 +159,32 @@ public final class MatchStatsQueryService {
                 long fours = activeBalls(currentRunBalls, sc.innings()).stream()
                         .filter(b -> b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL)
                         .filter(b -> b.getRunsBat() == 4).count();
-                String ans = "%d four%s have been hit in innings %d.".formatted(fours, fours == 1 ? "" : "s", sc.innings());
+                String ans = "%d four%s %s been hit so far in the %s innings.".formatted(
+                        fours, fours == 1 ? "" : "s", fours == 1 ? "has" : "have", ordinalInnings(sc.innings()));
                 yield new QueryResult(type, ans,
                         Map.of("fours", fours, "innings", sc.innings()),
                         uniqueSet(String.valueOf(fours), String.valueOf(sc.innings())),
-                        uniqueSet(battingTeam), Set.of());
+                        uniqueSet(battingTeam), Set.of(), true);
             }
             case SIXES -> {
                 long sixes = activeBalls(currentRunBalls, sc.innings()).stream()
                         .filter(b -> b.getExtraType() == ExtraType.NONE || b.getExtraType() == ExtraType.NO_BALL)
                         .filter(b -> b.getRunsBat() == 6).count();
-                String ans = "%d six%s have been hit in innings %d.".formatted(sixes, sixes == 1 ? "" : "es", sc.innings());
+                String ans = "%d six%s %s been hit so far in the %s innings.".formatted(
+                        sixes, sixes == 1 ? "" : "es", sixes == 1 ? "has" : "have", ordinalInnings(sc.innings()));
                 yield new QueryResult(type, ans,
                         Map.of("sixes", sixes, "innings", sc.innings()),
                         uniqueSet(String.valueOf(sixes), String.valueOf(sc.innings())),
-                        uniqueSet(battingTeam), Set.of());
+                        uniqueSet(battingTeam), Set.of(), true);
             }
             case TARGET -> {
                 if (sc.target() == null) {
-                    String ans = "No target is set yet because innings 1 is still in progress (%d/%d in %s overs)."
+                    String ans = "No target is set yet because the 1st innings is still in progress (%d/%d in %s overs)."
                             .formatted(sc.runs(), sc.wickets(), sc.overs());
                     yield new QueryResult(type, ans,
                             Map.of("innings", 1, "runs", sc.runs(), "wickets", sc.wickets(), "overs", sc.overs()),
                             uniqueSet("1", String.valueOf(sc.runs()), String.valueOf(sc.wickets()), sc.overs()),
-                            uniqueSet(battingTeam), Set.of());
+                            uniqueSet(battingTeam), Set.of(), true);
                 }
                 String ans = "The target is %d; %s need %d more run%s.".formatted(
                         sc.target(), battingTeam, sc.requiredRuns(), sc.requiredRuns() == 1 ? "" : "s");
@@ -182,18 +195,43 @@ public final class MatchStatsQueryService {
             }
             case LAST_OVER -> {
                 List<BallEntity> innBalls = activeBalls(currentRunBalls, sc.innings());
-                int lastOver = innBalls.get(innBalls.size() - 1).getOverNum();
-                List<BallEntity> overBalls = innBalls.stream().filter(b -> b.getOverNum() == lastOver).toList();
-                int overRuns = overBalls.stream().mapToInt(b -> b.getRunsBat() + b.getExtras()).sum();
+                Map<Integer, List<BallEntity>> byOver = new LinkedHashMap<>();
+                for (BallEntity b : innBalls) {
+                    byOver.computeIfAbsent(b.getOverNum(), k -> new ArrayList<>()).add(b);
+                }
+                Integer completedOverNum = null;
+                for (Map.Entry<Integer, List<BallEntity>> entry : byOver.entrySet()) {
+                    long legalCount = entry.getValue().stream().filter(BallEntity::isLegal).count();
+                    if (legalCount >= 6) {
+                        completedOverNum = entry.getKey();
+                    }
+                }
+                boolean completed = completedOverNum != null;
+                int chosenOver = completed ? completedOverNum : innBalls.get(innBalls.size() - 1).getOverNum();
+                List<BallEntity> overBalls = byOver.get(chosenOver);
+                int overTeamRuns = overBalls.stream().mapToInt(b -> b.getRunsBat() + b.getExtras()).sum();
                 long overWickets = overBalls.stream().filter(BallEntity::isWicket).count();
+                long legalCount = overBalls.stream().filter(BallEntity::isLegal).count();
                 String bowler = overBalls.get(0).getBowler();
-                String ans = "Over %d (bowled by %s): %d run%s and %d wicket%s.".formatted(
-                        lastOver, bowler, overRuns, overRuns == 1 ? "" : "s",
-                        overWickets, overWickets == 1 ? "" : "s");
-                yield new QueryResult(type, ans,
-                        Map.of("over", lastOver, "bowler", bowler, "runs", overRuns, "wickets", overWickets),
-                        uniqueSet(String.valueOf(lastOver), String.valueOf(overRuns), String.valueOf(overWickets)),
-                        uniqueSet(bowler), uniqueSet(bowler));
+                String ans = completed
+                        ? "Last completed over (Over %d, bowled by %s): %d team %s and %d wicket%s.".formatted(
+                                chosenOver, bowler, overTeamRuns, plural(overTeamRuns, "run", "runs"),
+                                overWickets, overWickets == 1 ? "" : "s")
+                        : "Current over in progress (Over %d, bowled by %s, %d legal %s): %d team %s and %d wicket%s.".formatted(
+                                chosenOver, bowler, legalCount, plural(legalCount, "ball", "balls"),
+                                overTeamRuns, plural(overTeamRuns, "run", "runs"),
+                                overWickets, overWickets == 1 ? "" : "s");
+                Map<String, Object> facts = completed
+                        ? Map.of("over", chosenOver, "completed", true, "bowler", bowler,
+                                "teamRuns", overTeamRuns, "wickets", overWickets)
+                        : Map.of("over", chosenOver, "completed", false, "legalBalls", legalCount,
+                                "bowler", bowler, "teamRuns", overTeamRuns, "wickets", overWickets);
+                Set<String> allowed = completed
+                        ? uniqueSet(String.valueOf(chosenOver), String.valueOf(overTeamRuns), String.valueOf(overWickets))
+                        : uniqueSet(String.valueOf(chosenOver), String.valueOf(legalCount),
+                                String.valueOf(overTeamRuns), String.valueOf(overWickets));
+                yield new QueryResult(type, ans, facts, allowed,
+                        uniqueSet(bowler), uniqueSet(bowler), true);
             }
             case TOP_SCORER -> {
                 // Highest runs first, then fewest balls faced, then name for deterministic tie-break.
@@ -400,6 +438,10 @@ public final class MatchStatsQueryService {
 
     private static String plural(long count, String singular, String plural) {
         return count == 1 ? singular : plural;
+    }
+
+    private static String ordinalInnings(int innings) {
+        return innings == 1 ? "1st" : innings == 2 ? "2nd" : innings + "th";
     }
 
     private static Set<String> uniqueSet(String... values) {

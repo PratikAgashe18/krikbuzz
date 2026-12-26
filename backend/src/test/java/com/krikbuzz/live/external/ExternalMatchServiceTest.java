@@ -298,4 +298,42 @@ class ExternalMatchServiceTest {
         assertEquals(1, stale.live().size());
         assertEquals("cached1", stale.live().get(0).id());
     }
+
+    @Test
+    void excludesStaleOrUnstartedMatchesFromLive() {
+        Instant now = Instant.parse("2026-12-26T05:00:00Z");
+        var root = mapper.readTree("""
+                {"data":[
+                  {"id":"stale-tbc","name":"Tbc vs Tbc, 3rd Place Play-off",
+                   "status":"Match starts at Dec 21, 02:30 GMT",
+                   "venue":"Terdthai Cricket Ground, Bangkok",
+                   "dateTimeGMT":"2026-12-21T02:30:00",
+                   "teams":["Tbc","Tbc"],"matchStarted":true,"matchEnded":false,"score":[]},
+                  {"id":"stale-no-status","name":"Old Ghost Match",
+                   "status":"",
+                   "dateTimeGMT":"2026-12-20T10:00:00",
+                   "teams":["Old A","Old B"],"matchStarted":true,"matchEnded":false,"score":[]},
+                  {"id":"unstarted-today","name":"IND vs AUS, 1st T20I",
+                   "status":"Match starts at Dec 26, 14:00 GMT",
+                   "dateTimeGMT":"2026-12-26T14:00:00",
+                   "teams":["India","Australia"],"matchStarted":true,"matchEnded":false,"score":[]},
+                  {"id":"real-live-test","name":"ENG vs NZ, 2nd Test",
+                   "status":"Day 3: Tea - England lead by 85 runs",
+                   "dateTimeGMT":"2026-12-24T04:00:00",
+                   "teams":["England","New Zealand"],"matchStarted":true,"matchEnded":false,
+                   "score":[{"r":310,"w":6,"o":82.0,"inning":"England Inning 1"}]}
+                ]}""");
+
+        var parsed = ExternalMatchService.parse(root, now);
+
+        // Both stale fixtures are dropped; unstarted future fixture becomes UPCOMING; real Test with score stays LIVE.
+        assertEquals(2, parsed.size());
+        assertEquals("unstarted-today", parsed.get(0).id());
+        assertEquals("UPCOMING", parsed.get(0).state());
+        assertFalse(parsed.get(0).live());
+
+        assertEquals("real-live-test", parsed.get(1).id());
+        assertEquals("LIVE", parsed.get(1).state());
+        assertTrue(parsed.get(1).live());
+    }
 }

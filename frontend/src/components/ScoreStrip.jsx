@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import TeamBadge from "@/components/TeamBadge";
 import { extractTeams, formatIstTime, formatOvers } from "@/lib/utils";
 
@@ -65,13 +65,9 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
               className="group flex w-[236px] shrink-0 snap-start flex-col justify-between rounded-xl border border-[var(--amber-border)] px-3 py-2.5 transition hover:border-[var(--amber)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--amber-soft)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--amber-text)] ring-1 ring-[var(--amber-border)]">
-                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                  Simulated match
-                </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--live-text)]">
                   <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" aria-hidden="true" />
-                  {demoMatch?.status || "Demo"}
+                  {demoMatch?.status || "Match"}
                 </span>
               </div>
 
@@ -109,7 +105,7 @@ export default function ScoreStrip({ demoMatch, realFeed, realLoading }) {
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-[var(--muted)]">Open simulated match centre</p>
+                <p className="mt-2 text-xs text-[var(--muted)]">Open match centre</p>
               )}
             </Link>
 

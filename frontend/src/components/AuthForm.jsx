@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import SpotlightCard from "@/components/SpotlightCard";
 import { api } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
@@ -64,19 +64,17 @@ export default function AuthForm({ mode }) {
       >
         <div className="mb-6">
           {isSignup && (
-            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-border)] bg-[var(--primary-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--primary-text)]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Create fan account
-            </div>
+            <img
+              src="/krikbuzz-logo.png"
+              alt="Krikbuzz"
+              width={108}
+              height={36}
+              className="mb-3 h-9 w-auto"
+            />
           )}
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
             {isSignup ? "Join Krikbuzz Live" : "Sign in to Krikbuzz Live"}
           </h1>
-          {isSignup && (
-            <p className="mt-1.5 text-sm text-[var(--muted)]">
-              Predict overs, climb the live leaderboard, chat, and ask the match AI.
-            </p>
-          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -22,6 +22,7 @@ export default function AskMatchPanel({ matchId, user }) {
 
   const [canListen, setCanListen] = useState(false);
   const [listening, setListening] = useState(false);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     setCanListen(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
@@ -33,8 +34,9 @@ export default function AskMatchPanel({ matchId, user }) {
     recognition.lang = "en-IN";
     recognition.onresult = (event) => {
       const heard = event.results[0][0].transcript.slice(0, MAX_Q_LEN);
+      // Fill the box so the user can review/edit before pressing Ask.
       setQuestion(heard);
-      submitQuestion(heard, true);
+      inputRef.current?.focus();
     };
     recognition.onerror = () => setError("Could not hear you. Check microphone access or type instead.");
     recognition.onend = () => setListening(false);
@@ -43,7 +45,7 @@ export default function AskMatchPanel({ matchId, user }) {
     recognition.start();
   }
 
-  async function submitQuestion(qText, speakAnswer = false) {
+  async function submitQuestion(qText) {
     const trimmed = qText.trim();
     if (!trimmed) return;
     setError("");
@@ -53,9 +55,6 @@ export default function AskMatchPanel({ matchId, user }) {
       setLastAsked(trimmed);
       setAnswer(res?.answer || "No answer returned.");
       setQuestion("");
-      if (speakAnswer && res?.answer && window.speechSynthesis) {
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(res.answer));
-      }
     } catch (err) {
       if (err?.status === 429) {
         setError("Rate limit reached — please wait a moment before asking again.");
@@ -116,6 +115,7 @@ export default function AskMatchPanel({ matchId, user }) {
               Ask a question about the match
             </label>
             <input
+              ref={inputRef}
               id="ask-input"
               type="text"
               maxLength={MAX_Q_LEN}

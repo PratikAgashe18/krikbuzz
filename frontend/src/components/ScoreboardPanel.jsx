@@ -52,7 +52,7 @@ export default function ScoreboardPanel({ scorecard, wsStatus, flashEvent }) {
           <TeamBadge name={battingTeam} size="md" />
           <div className="min-w-0">
             <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-              {scorecard.title} · Run #{scorecard.runNumber}
+              {scorecard.title}
             </p>
             <h1 className="truncate text-lg font-bold text-[var(--text)] sm:text-xl">
               {battingTeam}{" "}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarClock, Clock, Globe2, MapPin, RefreshCw, Trophy } from "lucide-react";
-import { extractTeams, formatIstClock, formatIstTime, teamMonogram } from "@/lib/utils";
+import { extractTeams, formatIstTime, teamMonogram } from "@/lib/utils";
 
 const TABS = [
   { id: "live", label: "Live" },
@@ -11,9 +11,9 @@ const TABS = [
 ];
 
 const EMPTY_COPY = {
-  live: "No live real-world matches right now. Try Upcoming or Results, or follow the simulated match above.",
-  upcoming: "No upcoming fixtures returned by CricketData.org right now.",
-  results: "No recently completed matches returned by CricketData.org right now."
+  live: "No live matches right now. Try Upcoming or Results.",
+  upcoming: "No upcoming fixtures right now.",
+  results: "No recently completed matches right now."
 };
 
 function categorizeFeed(feed) {
@@ -79,8 +79,6 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
 
   const activeMatches = buckets[activeTab] || [];
   const totalCount = buckets.live.length + buckets.upcoming.length + buckets.results.length;
-  const updatedLabel = formatIstClock(feed?.updatedAt);
-  const cacheMinutes = feed?.cacheMinutes || 40;
   const errorMessage = fetchError || feed?.error || "";
 
   return (
@@ -91,19 +89,9 @@ export default function RealMatches({ feed, loading, fetchError, onRetry }) {
     >
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--primary-text)]">
-            <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-            World Cricket
-          </p>
-          <h2 id="world-cricket-heading" className="mt-1 text-xl font-bold tracking-tight text-[var(--text)]">
-            Real Matches
+          <h2 id="world-cricket-heading" className="text-xl font-bold tracking-tight text-[var(--text)]">
+            Match Schedule
           </h2>
-          {totalCount > 0 && (
-            <p className="mt-0.5 text-xs text-[var(--muted)]">
-              Source: CricketData.org · cached every {cacheMinutes} min
-              {updatedLabel ? ` · updated ${updatedLabel}` : ""}
-            </p>
-          )}
         </div>
 
         <button

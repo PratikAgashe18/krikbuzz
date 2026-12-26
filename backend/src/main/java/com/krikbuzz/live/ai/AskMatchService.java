@@ -143,7 +143,7 @@ public class AskMatchService {
         String answer = result.templateAnswer();
         String answerSource = "TEMPLATE";
 
-        if (llmClient.isEnabled() && !result.facts().isEmpty()) {
+        if (llmClient.isEnabled() && !result.useTemplateOnly() && !result.facts().isEmpty()) {
             try {
                 String factsJson = objectMapper.writeValueAsString(result.facts());
                 String userPrompt = "<question>\n" + sanitizeTagContent(question)
@@ -233,10 +233,12 @@ public class AskMatchService {
             return new QueryPlan(QueryType.UNSUPPORTED, null, "FALLBACK");
         }
 
-        if (containsAny(q, "top scorer", "highest scorer", "leading scorer", "most runs", "best batter", "best batsman")) {
+        if (containsAny(q, "top scorer", "highest scorer", "leading scorer", "most runs", "best batter", "best batsman",
+                "sabse zyada run", "sabse jyada run", "zyada run")) {
             return new QueryPlan(QueryType.TOP_SCORER, null, "FALLBACK");
         }
-        if (containsAny(q, "last over", "previous over", "latest over", "recent over", "that over")) {
+        if (containsAny(q, "last over", "previous over", "latest over", "recent over", "that over",
+                "pichle over", "pichhla over", "pichla over", "aakhri over")) {
             return new QueryPlan(QueryType.LAST_OVER, null, "FALLBACK");
         }
         if (containsAny(q, "run rate", "crr", "scoring rate")) {
@@ -245,13 +247,14 @@ public class AskMatchService {
         if (containsAny(q, "extra", "wide", "no-ball", "no ball", "leg bye", "leg-bye", "bye")) {
             return new QueryPlan(QueryType.EXTRAS, null, "FALLBACK");
         }
-        if (containsAny(q, "sixes", "six", "6s")) {
+        if (containsAny(q, "sixes", "six", "6s", "chakke", "chakka")) {
             return new QueryPlan(QueryType.SIXES, null, "FALLBACK");
         }
-        if (containsAny(q, "fours", "four", "4s", "boundar")) {
+        if (containsAny(q, "fours", "four", "4s", "boundar", "chauke", "chauka")) {
             return new QueryPlan(QueryType.FOURS, null, "FALLBACK");
         }
-        if (containsAny(q, "target", "need to win", "runs needed", "chasing", "to win")) {
+        if (containsAny(q, "target", "need to win", "runs needed", "chasing", "to win",
+                "jeetne ke liye", "kitne chahiye", "kitne run chahiye")) {
             return new QueryPlan(QueryType.TARGET, null, "FALLBACK");
         }
 

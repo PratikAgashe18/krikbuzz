@@ -50,21 +50,6 @@ export default function AppHeader({ showBackToMatches = false }) {
               className="h-7 w-auto sm:h-9"
             />
           </Link>
-          {showBackToMatches ? (
-            <Link
-              href="/"
-              className="hidden rounded-md px-2.5 py-1 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-sunken)] hover:text-[var(--text)] sm:inline-flex"
-            >
-              Home
-            </Link>
-          ) : (
-            <Link
-              href="/matches/demo/"
-              className="hidden rounded-md px-2.5 py-1 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-sunken)] hover:text-[var(--text)] md:inline-flex"
-            >
-              Demo Match
-            </Link>
-          )}
         </div>
 
         <nav aria-label="Account navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
