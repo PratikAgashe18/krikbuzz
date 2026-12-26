@@ -16,7 +16,7 @@ flowchart LR
     App2 <-->|"SELECT FOR UPDATE / JPA / Flyway"| PG
     App1 <-->|"Leader Lock / Presence / Rate Limits / Pub-Sub"| Redis[("Redis 7/8")]
     App2 <-->|"Leader Lock / Presence / Rate Limits / Pub-Sub"| Redis
-    App1 -.->|"Moderation, Ask, Commentary, Summary"| LLM["Gemini (gemini-3.5-flash-lite) / Groq"]
+    App1 -.->|"Moderation, Ask, Commentary, Summary"| LLM["Gemini (gemini-3.5-flash-lite)"]
 ```
 
 ---
@@ -115,13 +115,19 @@ erDiagram
 
 ## Live Deployment & Load Tests (Singapore, `asia-southeast1-eqsg3a`)
 - All three Railway services (`krikbuzz-app`, `Postgres` 18 + `postgres-volume`, `Redis` 8.2 + `redis-volume`) run together in **Singapore (`asia-southeast1-eqsg3a`)** (`synchronous_commit = on`). Zero services remain in Amsterdam (`ams`).
+- **Verification summary (26 Dec 2026, `0e46955`):**
+  - Backend unit + Testcontainers integration tests: **`81/81` passed** (`0` failures, `0` errors, `0` skips).
+  - Live contract tests (`scripts/contract-test.mjs`): **`29/29` passed** (`0` failed); throwaway contract test user removed after fresh `pg_dump`.
+  - Frontend static export build: `7/7` routes prerendered.
+  - Voice Ask & offline scorecard: **Not verified** on a real device.
 - Warm HTTP RTT (from India): median **`118 ms`** (down from `276 ms` in `ams`).
-- Five sequential 50-client runs (`60 s` each, `5` mid-run reconnects, 5,600 expected deliveries): **`0` missed**, **`0` duplicates**, `1` WS error (Run 3), `0` unexpected closes.
-  - Run 1: `p50=156 ms`, `p95=226 ms`, `p99=265 ms`, `max=1222 ms`, **`1` ball > 1 s** (`seq=42636`, `p50=153 ms`, isolated client spike).
-  - Run 2: `p50=222 ms`, `p95=327 ms`, `p99=353 ms`, `max=353 ms`, `0` > 1 s.
-  - Run 3: `p50=239 ms`, `p95=342 ms`, `p99=427 ms`, `max=427 ms`, `0` > 1 s (`1` WS error).
-  - Run 4: `p50=247 ms`, `p95=377 ms`, `p99=382 ms`, `max=383 ms`, `0` > 1 s.
-  - Run 5: `p50=166 ms`, `p95=285 ms`, `p99=317 ms`, `max=823 ms`, `0` > 1 s.
+- **Post-release 50-client runs (26 Dec 2026, `0e46955`):** 5 consecutive runs (`60 s` each, `5` mid-run reconnects, `113` balls / `5,650` expected deliveries — `5,085` steady + `565` reconnect; HTTP `Date` skew calibrated from India, `±176–253 ms` uncertainty): **`0` missed**, **`0` duplicates**, `9` WS errors (all in Run 1; `0` in Runs 2–5), `0` unexpected closes, and **`0` balls > 1 s** (worst `718 ms`).
+  - Run 1 (`130112..130134`, 23 balls): `p50=334 ms`, `p95=469 ms`, `p99=472 ms`, `max=472 ms`, `0` > 1 s (**`9` WS errors**, `0` closes).
+  - Run 2 (`130146..130168`, 23 balls): `p50=213 ms`, `p95=317 ms`, `p99=321 ms`, `max=573 ms`, `0` > 1 s (`0` errors, `0` closes).
+  - Run 3 (`130172..130193`, 22 balls): `p50=208 ms`, `p95=366 ms`, `p99=709 ms`, `max=718 ms`, `0` > 1 s (`0` errors, `0` closes).
+  - Run 4 (`130198..130219`, 22 balls): `p50=215 ms`, `p95=328 ms`, `p99=346 ms`, `max=423 ms`, `0` > 1 s (`0` errors, `0` closes).
+  - Run 5 (`130223..130245`, 23 balls): `p50=178 ms`, `p95=367 ms`, `p99=451 ms`, `max=451 ms`, `0` > 1 s (`0` errors, `0` closes).
+- **Earlier baseline runs** (`42633..42769`, `112` balls / `5,600` expected deliveries): `0` missed, `0` duplicates, `1` WS error (Run 3), `0` unexpected closes, and **`1` isolated ball over 1 s** (`seq=42636`, `p50=153 ms`, `max=1222 ms` in Run 1).
 - Recent Singapore server timings (`n=76`): `dbCommitMs` p50 `21 ms` / p95 `75 ms` / p99 `118 ms` / max `118 ms` (vs `ams` p95 `259 ms` / p99 `709 ms` / max `749 ms`), `redisPublishMs` p50 `4 ms`, `wsFanoutMs` p50 `0 ms`.
 
 ---
